@@ -4,7 +4,6 @@ import { memo, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, CircleDot, Eye, Link2, Search, Sparkles, Type } from 'lucide-react';
 
 import { FilterIcon, MiniConnectionIcon } from '@/components/domain/graph-view/ui/GraphViewIcons';
-import { PRIMARY } from '@/lib/graph-view/graph-view-utils';
 import { cn } from '@/lib/utils';
 
 const MAX_SEARCH_RESULTS = 8;
@@ -243,8 +242,10 @@ function ToggleRow({ icon, label, on, onChange }) {
         type="button"
         aria-label={label}
         aria-pressed={on}
-        className="flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors"
-        style={{ background: on ? PRIMARY : '#D1D5DB' }}
+        className={cn(
+          'flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors',
+          on ? 'bg-primary' : 'bg-muted-foreground/30',
+        )}
         onClick={() => onChange(!on)}
       >
         <span

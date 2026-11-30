@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 export default function BlogOptionPageLayout({ blogUserId, bioSection, categorySection, skinSection, githubSection }) {
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,var(--muted),var(--background)_42%)] text-foreground">
+    <main className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,var(--muted),var(--background)_45%)] text-foreground">
       <Header blogUserId={blogUserId} />
 
       <div className="mx-auto flex w-full max-w-content-narrow flex-col gap-6 px-5 pb-12 pt-7 sm:px-8 lg:px-10">
