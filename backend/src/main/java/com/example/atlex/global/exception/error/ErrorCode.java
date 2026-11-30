@@ -90,6 +90,9 @@ public enum ErrorCode {
     // 팔로우
     SELF_FOLLOW_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "본인은 팔로우할 수 없습니다."),
 
+    // 화이트보드
+    WHITEBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 화이트보드를 찾을 수 없습니다."),
+
     // 500
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생하였습니다.");
 
