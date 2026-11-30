@@ -232,8 +232,11 @@ class AiSuggestionServiceTest {
         @Test
         @DisplayName("적용된 AI 제안 유형에 따라 토큰을 차감하고 잔여 토큰 상태를 반환한다")
         void consumesTokensBySuggestionType() {
-            when(aiTokenLimiter.getRemainingTokens("anonymous")).thenReturn(2200);
-            when(aiTokenLimiter.getMaxTokens("anonymous")).thenReturn(2500);
+            when(aiTokenLimiter.getTokenStatus("anonymous"))
+                .thenReturn(com.example.atlex.domain.ai.dto.response.AiTokenResponse.builder()
+                    .remainingTokens(2200)
+                    .maxTokens(2500)
+                    .build());
 
             var response = aiSuggestionService.consumeTokens(
                 new com.example.atlex.domain.ai.dto.request.AiConsumeRequest(

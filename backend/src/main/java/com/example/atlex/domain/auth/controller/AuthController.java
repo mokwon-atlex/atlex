@@ -6,6 +6,7 @@ import com.example.atlex.domain.auth.dto.request.OAuth2OnboardingRequest;
 import com.example.atlex.domain.auth.dto.request.ReissueRequest;
 import com.example.atlex.domain.auth.dto.response.OAuth2AvailabilityResponse;
 import com.example.atlex.domain.auth.dto.response.TokenResponse;
+import com.example.atlex.domain.auth.exception.AuthenticationException;
 import com.example.atlex.domain.auth.service.AuthService;
 import com.example.atlex.global.response.ApiResponse;
 import com.example.atlex.global.security.principal.PrincipalDetails;
@@ -91,7 +92,7 @@ public class AuthController implements AuthControllerDocs {
     public ResponseEntity<ApiResponse<Void>> logout(@AuthenticationPrincipal
     PrincipalDetails details) {
         if (details == null) {
-            throw new com.example.atlex.domain.auth.exception.AuthenticationException();
+            throw new AuthenticationException();
         }
         authService.logout(details.user().getId());
         return ResponseEntity.ok(ApiResponse.success(null, "로그아웃 성공"));

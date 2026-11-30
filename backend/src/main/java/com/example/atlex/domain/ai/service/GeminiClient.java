@@ -184,36 +184,33 @@ public class GeminiClient {
 
     private String getLocalFallback(String systemPrompt, String userPrompt) {
         if (systemPrompt != null && systemPrompt.contains("제목 자동완성")) {
-            List<String> titleFallbacks = List.of(
+            return pickFallback(List.of(
                 " 핵심 원리와 실전 구현 가이드",
                 " 기초부터 심화까지 완벽 정리",
                 " 성능 최적화와 트러블슈팅 사례",
                 " 실무 아키텍처 설계 및 베스트 프랙티스",
-                " 실전 적용 후기와 장단점 분석");
-            int seed = Math
-                .abs((userPrompt != null ? userPrompt.hashCode() : 0) + (int)(System.currentTimeMillis() / 2500));
-            return titleFallbacks.get(seed % titleFallbacks.size());
+                " 실전 적용 후기와 장단점 분석"), userPrompt, 2500);
         }
 
         if (systemPrompt != null && systemPrompt.contains("메타 설명")) {
-            List<String> descriptionFallbacks = List.of(
+            return pickFallback(List.of(
                 "본문에서 다룬 주요 개념과 실무 적용 사례를 핵심 위주로 알기 쉽게 정리한 글입니다.",
                 "실제 구현 과정에서 마주친 트러블슈팅 경험과 성능 개선 노하우를 공유합니다.",
-                "기초 개념부터 실전 응용까지 단계별 가이드와 베스트 프랙티스를 제공합니다.");
-            int seed = Math
-                .abs((userPrompt != null ? userPrompt.hashCode() : 0) + (int)(System.currentTimeMillis() / 2000));
-            return descriptionFallbacks.get(seed % descriptionFallbacks.size());
+                "기초 개념부터 실전 응용까지 단계별 가이드와 베스트 프랙티스를 제공합니다."), userPrompt, 2000);
         }
 
-        List<String> paragraphFallbacks = List.of(
+        return pickFallback(List.of(
             " 기술을 적용함으로써 전반적인 시스템 처리 속도와 사용자 경험을 크게 개선할 수 있었습니다.",
             " 이러한 구조를 도입할 때 주의해야 할 점과 실제 운영 환경에서 발생할 수 있는 예외 상황에 대해 짚어보겠습니다.",
             " 다음 단계로는 비동기 파이프라인과 캐싱 전략을 결합하여 병목 현상을 최소화하는 방법을 살펴보겠습니다.",
-            " 실제 부하 테스트를 진행하여 트래픽 급증 시의 응답 지연 시간과 자원 사용량 지표를 측정해 보았습니다.",
+            " 실제 부하 테스트를 진행하여 트러픽 급증 시의 응답 지연 시간과 자원 사용량 지표를 측정해 보았습니다.",
             " 이와 같은 패턴을 활용하면 모듈 간 결합도를 낮추고 유지보수성을 비약적으로 향상시킬 수 있습니다.",
-            " 마지막으로 실제 프로덕션 배포 시 고려해야 할 모니터링 및 로깅 설정 방안에 대해 정리해 보겠습니다.");
+            " 마지막으로 실제 프로덕션 배포 시 고려해야 할 모니터링 및 로깅 설정 방안에 대해 정리해 보겠습니다."), userPrompt, 1500);
+    }
+
+    private String pickFallback(List<String> options, String userPrompt, int windowMs) {
         int seed = Math
-            .abs((userPrompt != null ? userPrompt.hashCode() : 0) + (int)(System.currentTimeMillis() / 1500));
-        return paragraphFallbacks.get(seed % paragraphFallbacks.size());
+            .abs((userPrompt != null ? userPrompt.hashCode() : 0) + (int)(System.currentTimeMillis() / windowMs));
+        return options.get(seed % options.size());
     }
 }

@@ -20,7 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // 1. @Valid 유효성 검사 실패 시 (@NotBlank, @Size 등)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidationException(MethodArgumentNotValidException e) {
         List<ErrorData> errors = e.getBindingResult()
@@ -32,26 +31,22 @@ public class GlobalExceptionHandler {
                 fieldError.getRejectedValue()))
             .collect(Collectors.toList());
 
-        return ResponseEntity
-            .status(ErrorCode.VALIDATION_ERROR.getStatus())
-            .body(ApiResponse.fail(ErrorCode.VALIDATION_ERROR, errors));
+        return validationErrorResponse(errors);
     }
 
-    // 3. @RequestParam 누락
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ApiResponse<Void>> handleMissingParam(MissingServletRequestParameterException e) {
-        List<ErrorData> errors = List.of(
-            ErrorData.field("필수 파라미터가 누락되었습니다.", e.getParameterName(), null));
-        return ResponseEntity
-            .status(ErrorCode.VALIDATION_ERROR.getStatus())
-            .body(ApiResponse.fail(ErrorCode.VALIDATION_ERROR, errors));
+        return validationErrorResponse(List.of(
+            ErrorData.field("필수 파라미터가 누락되었습니다.", e.getParameterName(), null)));
     }
 
-    // 4. @PathVariable / @RequestParam 타입 불일치
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-        List<ErrorData> errors = List.of(
-            ErrorData.field("파라미터 타입이 올바르지 않습니다.", e.getName(), e.getValue()));
+        return validationErrorResponse(List.of(
+            ErrorData.field("파라미터 타입이 올바르지 않습니다.", e.getName(), e.getValue())));
+    }
+
+    private ResponseEntity<ApiResponse<Void>> validationErrorResponse(List<ErrorData> errors) {
         return ResponseEntity
             .status(ErrorCode.VALIDATION_ERROR.getStatus())
             .body(ApiResponse.fail(ErrorCode.VALIDATION_ERROR, errors));

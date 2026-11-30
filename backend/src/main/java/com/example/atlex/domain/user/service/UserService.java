@@ -93,23 +93,29 @@ public class UserService {
 
     @Transactional
     public UserResponse update(String userId, UpdateRequest request) {
-        User user = userRepository.findByUserIdAndActiveTrue(userId)
-            .orElseThrow(UserNotFoundException::new);
+        User user = findActiveUser(userId);
 
+        String nextUserId = null;
         if (request.getUserId() != null) {
-            String cleanUserId = request.getUserId().trim();
-            if (!cleanUserId.equals(user.getUserId()) && userRepository.existsByUserId(cleanUserId)) {
+            nextUserId = request.getUserId().trim();
+            if (!nextUserId.equals(user.getUserId()) && userRepository.existsByUserId(nextUserId)) {
                 throw new DuplicateUserIdException();
             }
-            request.setUserId(cleanUserId);
         }
 
+        String nextEmail = null;
         if (request.getEmail() != null) {
-            String cleanEmail = request.getEmail().trim();
-            if (!cleanEmail.equals(user.getEmail()) && userRepository.existsByEmail(cleanEmail)) {
+            nextEmail = request.getEmail().trim();
+            if (!nextEmail.equals(user.getEmail()) && userRepository.existsByEmail(nextEmail)) {
                 throw new DuplicateEmailException();
             }
-            request.setEmail(cleanEmail);
+        }
+
+        if (request.getName() != null) {
+            String cleanName = request.getName().trim();
+            if (!cleanName.equals(user.getName()) && userRepository.existsByName(cleanName)) {
+                throw new DuplicateNameException();
+            }
         }
 
         if (request.getName() != null) {
@@ -120,8 +126,8 @@ public class UserService {
         }
 
         user.update(
-            request.getUserId(),
-            request.getEmail(),
+            nextUserId,
+            nextEmail,
             request.getName() != null ? request.getName().trim() : null);
 
         return UserResponse.from(user);
@@ -129,8 +135,7 @@ public class UserService {
 
     @Transactional
     public void changePassword(String userId, ChangePasswordRequest request) {
-        User user = userRepository.findByUserIdAndActiveTrue(userId)
-            .orElseThrow(UserNotFoundException::new);
+        User user = findActiveUser(userId);
 
         if (user.getPassword() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new InvalidCurrentPasswordException();
@@ -145,10 +150,14 @@ public class UserService {
 
     @Transactional
     public UserResponse upgradeMembership(String userId) {
-        User user = userRepository.findByUserIdAndActiveTrue(userId)
-            .orElseThrow(UserNotFoundException::new);
+        User user = findActiveUser(userId);
 
         user.upgradeMembership();
         return UserResponse.from(user);
+    }
+
+    private User findActiveUser(String userId) {
+        return userRepository.findByUserIdAndActiveTrue(userId)
+            .orElseThrow(UserNotFoundException::new);
     }
 }

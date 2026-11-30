@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -63,23 +64,17 @@ public class NotificationService {
             return;
         }
 
-        boolean commentEnabled = notificationSettingRepository.findByUser_Id(recipientId)
-            .map(NotificationSetting::isCommentEnabled)
-            .orElse(true);
-        if (!commentEnabled) {
+        if (!isSettingEnabled(recipientId, NotificationSetting::isCommentEnabled)) {
             return;
         }
 
-        Notification saved = notificationRepository.save(Notification.builder()
+        saveAndEmit(recipientId, Notification.builder()
             .recipient(userReader.getReferenceById(recipientId))
             .actor(userReader.getReferenceById(event.actorId()))
             .type(type)
             .post(postReader.getReferenceById(event.postId()))
             .comment(commentReader.getReferenceById(event.commentId()))
             .build());
-        if (saved != null) {
-            notificationSseService.sendNotification(recipientId, NotificationResponse.from(saved));
-        }
     }
 
     /**
@@ -99,22 +94,16 @@ public class NotificationService {
             return;
         }
 
-        boolean likeEnabled = notificationSettingRepository.findByUser_Id(recipientId)
-            .map(NotificationSetting::isLikeEnabled)
-            .orElse(true);
-        if (!likeEnabled) {
+        if (!isSettingEnabled(recipientId, NotificationSetting::isLikeEnabled)) {
             return;
         }
 
-        Notification saved = notificationRepository.save(Notification.builder()
+        saveAndEmit(recipientId, Notification.builder()
             .recipient(userReader.getReferenceById(recipientId))
             .actor(userReader.getReferenceById(event.actorId()))
             .type(NotificationType.LIKE)
             .post(postReader.getReferenceById(event.postId()))
             .build());
-        if (saved != null) {
-            notificationSseService.sendNotification(recipientId, NotificationResponse.from(saved));
-        }
     }
 
     /**
@@ -133,21 +122,15 @@ public class NotificationService {
             return;
         }
 
-        boolean followEnabled = notificationSettingRepository.findByUser_Id(recipientId)
-            .map(NotificationSetting::isFollowEnabled)
-            .orElse(true);
-        if (!followEnabled) {
+        if (!isSettingEnabled(recipientId, NotificationSetting::isFollowEnabled)) {
             return;
         }
 
-        Notification saved = notificationRepository.save(Notification.builder()
+        saveAndEmit(recipientId, Notification.builder()
             .recipient(userReader.getReferenceById(recipientId))
             .actor(userReader.getReferenceById(event.followerId()))
             .type(NotificationType.FOLLOW)
             .build());
-        if (saved != null) {
-            notificationSseService.sendNotification(recipientId, NotificationResponse.from(saved));
-        }
     }
 
     /**
@@ -213,14 +196,7 @@ public class NotificationService {
 
     @Transactional
     public void markAsRead(Long notificationId, Long recipientId) {
-        Notification notification = notificationRepository.findById(notificationId)
-            .orElseThrow(NotificationNotFoundException::new);
-
-        if (!Objects.equals(notification.getRecipient().getId(), recipientId)) {
-            throw new NotificationAccessDeniedException();
-        }
-
-        notification.markAsRead();
+        findOwnedNotification(notificationId, recipientId).markAsRead();
     }
 
     @Transactional
@@ -254,18 +230,33 @@ public class NotificationService {
 
     @Transactional
     public void deleteNotification(Long notificationId, Long recipientId) {
-        Notification notification = notificationRepository.findById(notificationId)
-            .orElseThrow(NotificationNotFoundException::new);
-
-        if (!Objects.equals(notification.getRecipient().getId(), recipientId)) {
-            throw new NotificationAccessDeniedException();
-        }
-
-        notificationRepository.delete(notification);
+        notificationRepository.delete(findOwnedNotification(notificationId, recipientId));
     }
 
     @Transactional
     public void deleteAllNotifications(Long recipientId) {
         notificationRepository.deleteAllByRecipientId(recipientId);
+    }
+
+    private boolean isSettingEnabled(Long recipientId, Predicate<NotificationSetting> check) {
+        return notificationSettingRepository.findByUser_Id(recipientId)
+            .map(check::test)
+            .orElse(true);
+    }
+
+    private void saveAndEmit(Long recipientId, Notification notification) {
+        Notification saved = notificationRepository.save(notification);
+        if (saved != null) {
+            notificationSseService.sendNotification(recipientId, NotificationResponse.from(saved));
+        }
+    }
+
+    private Notification findOwnedNotification(Long notificationId, Long recipientId) {
+        Notification notification = notificationRepository.findById(notificationId)
+            .orElseThrow(NotificationNotFoundException::new);
+        if (!Objects.equals(notification.getRecipient().getId(), recipientId)) {
+            throw new NotificationAccessDeniedException();
+        }
+        return notification;
     }
 }
