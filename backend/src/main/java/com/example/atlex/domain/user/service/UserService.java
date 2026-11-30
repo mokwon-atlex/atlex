@@ -118,6 +118,13 @@ public class UserService {
             }
         }
 
+        if (request.getName() != null) {
+            String cleanName = request.getName().trim();
+            if (!cleanName.equals(user.getName()) && userRepository.existsByName(cleanName)) {
+                throw new DuplicateNameException();
+            }
+        }
+
         user.update(
             nextUserId,
             nextEmail,
