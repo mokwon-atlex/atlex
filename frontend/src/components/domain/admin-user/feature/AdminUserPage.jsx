@@ -3,11 +3,10 @@
 // 관리자 전체 회원 목록 화면.
 // 백엔드가 페이지 없이 전체 배열을 내려주므로 받은 목록을 그대로 표로 보여준다.
 
-import { useQuery } from '@tanstack/react-query';
 import Header from '@/components/common/layout/Header';
 import RequireAuth from '@/components/common/auth/RequireAuth';
 import { Button } from '@/components/common/ui/button';
-import { fetchAdminUsers } from '@/lib/api/users';
+import { useAdminUsers } from '@/hooks/queries/users/useAdminUsers';
 import { formatDotDate } from '@/lib/mappers/post';
 import { useAuthStore } from '@/store/authStore';
 
@@ -17,17 +16,7 @@ import { useAuthStore } from '@/store/authStore';
  */
 function AdminUserContent() {
   const isAdmin = useAuthStore((s) => s.user?.role === 'ADMIN');
-  const {
-    data: users = [],
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useQuery({
-    queryKey: ['admin', 'users'],
-    queryFn: fetchAdminUsers,
-    enabled: isAdmin,
-  });
+  const { data: users = [], isLoading, isError, error, refetch } = useAdminUsers({ enabled: isAdmin });
 
   if (!isAdmin) {
     return (

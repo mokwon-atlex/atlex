@@ -51,12 +51,14 @@ public class AiSuggestionController implements AiSuggestionControllerDocs {
         return ResponseEntity.ok(ApiResponse.success(response, "요약 추천이 생성되었습니다."));
     }
 
+    @Override
     @GetMapping("/tokens")
     public ResponseEntity<ApiResponse<AiTokenResponse>> getTokenStatus() {
         AiTokenResponse response = aiSuggestionService.getTokenStatus();
         return ResponseEntity.ok(ApiResponse.success(response, "토큰 상태를 조회했습니다."));
     }
 
+    @Override
     @PostMapping("/consume")
     public ResponseEntity<ApiResponse<AiTokenResponse>> consumeTokens(@Valid @RequestBody
     AiConsumeRequest request) {
