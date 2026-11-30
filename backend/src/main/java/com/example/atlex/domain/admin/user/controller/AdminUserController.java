@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * 관리자 회원 조회 API. `/api/v1/admin/**` 경로라 SecurityConfig에서 ADMIN 권한을 요구한다.
+ */
 @RestController
 @RequestMapping("/api/v1/admin/users")
 @RequiredArgsConstructor
@@ -18,7 +21,6 @@ public class AdminUserController implements AdminUserControllerDocs {
 
     private final UserService userService;
 
-    // 추후 관리자 권한(@PreAuthorize 등) 분리 필요
     @GetMapping
     public ResponseEntity<ApiResponse<List<UserResponse>>> findAll() {
         List<UserResponse> response = userService.findAll();

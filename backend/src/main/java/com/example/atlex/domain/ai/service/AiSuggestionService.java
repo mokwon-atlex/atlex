@@ -7,6 +7,7 @@ import com.example.atlex.domain.ai.dto.request.ParagraphSuggestionRequest;
 import com.example.atlex.domain.ai.dto.request.TitleSuggestionRequest;
 import com.example.atlex.domain.ai.dto.response.AiSuggestionResponse;
 import com.example.atlex.domain.ai.dto.response.AiTokenResponse;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -91,12 +92,7 @@ public class AiSuggestionService {
 
         StringBuilder userPrompt = new StringBuilder();
         userPrompt.append("현재 입력된 제목: ").append(currentTitle).append("\n");
-        if (request.getCategory() != null && !request.getCategory().isBlank()) {
-            userPrompt.append("카테고리: ").append(request.getCategory()).append("\n");
-        }
-        if (request.getTags() != null && !request.getTags().isEmpty()) {
-            userPrompt.append("태그: ").append(String.join(", ", request.getTags())).append("\n");
-        }
+        appendMeta(userPrompt, request.getCategory(), request.getTags());
 
         String rawSuggestion = geminiClient.generateContent(TITLE_SYSTEM_PROMPT, userPrompt.toString(), 60);
         String cleaned = cleanTitleSuggestion(rawSuggestion, currentTitle);
@@ -116,12 +112,7 @@ public class AiSuggestionService {
         if (request.getTitle() != null && !request.getTitle().isBlank()) {
             userPrompt.append("글 제목: ").append(request.getTitle()).append("\n");
         }
-        if (request.getCategory() != null && !request.getCategory().isBlank()) {
-            userPrompt.append("카테고리: ").append(request.getCategory()).append("\n");
-        }
-        if (request.getTags() != null && !request.getTags().isEmpty()) {
-            userPrompt.append("태그: ").append(String.join(", ", request.getTags())).append("\n");
-        }
+        appendMeta(userPrompt, request.getCategory(), request.getTags());
         if (request.getCurrentWriting() != null && !request.getCurrentWriting().isBlank()) {
             String writing = request.getCurrentWriting().trim();
             if (writing.length() > MAX_PARAGRAPH_CONTEXT_LENGTH) {
@@ -161,7 +152,7 @@ public class AiSuggestionService {
             .append("\n</content>\n");
 
         String rawSuggestion = geminiClient.generateContent(DESCRIPTION_SYSTEM_PROMPT, userPrompt.toString(), 150);
-        String cleaned = cleanParagraphSuggestion(rawSuggestion);
+        String cleaned = cleanDescriptionSuggestion(rawSuggestion);
 
         return AiSuggestionResponse.builder()
             .suggestion(cleaned)
@@ -257,7 +248,16 @@ public class AiSuggestionService {
         return text;
     }
 
-    private String cleanParagraphSuggestion(String suggestion) {
+    private void appendMeta(StringBuilder userPrompt, String category, List<String> tags) {
+        if (category != null && !category.isBlank()) {
+            userPrompt.append("카테고리: ").append(category).append("\n");
+        }
+        if (tags != null && !tags.isEmpty()) {
+            userPrompt.append("태그: ").append(String.join(", ", tags)).append("\n");
+        }
+    }
+
+    private String cleanDescriptionSuggestion(String suggestion) {
         if (suggestion == null) {
             return "";
         }
@@ -277,11 +277,7 @@ public class AiSuggestionService {
     }
 
     public AiTokenResponse getTokenStatus() {
-        String key = resolveCurrentUserKey();
-        return AiTokenResponse.builder()
-            .remainingTokens(aiTokenLimiter.getRemainingTokens(key))
-            .maxTokens(aiTokenLimiter.getMaxTokens(key))
-            .build();
+        return aiTokenLimiter.getTokenStatus(resolveCurrentUserKey());
     }
 
     /**
@@ -293,9 +289,6 @@ public class AiSuggestionService {
     public AiTokenResponse consumeTokens(AiConsumeRequest request) {
         String key = resolveCurrentUserKey();
         aiTokenLimiter.checkAndConsumeToken(key, request.getType().getCost());
-        return AiTokenResponse.builder()
-            .remainingTokens(aiTokenLimiter.getRemainingTokens(key))
-            .maxTokens(aiTokenLimiter.getMaxTokens(key))
-            .build();
+        return aiTokenLimiter.getTokenStatus(key);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.atlex.domain.ai.controller;
 
 import com.example.atlex.domain.ai.dto.request.AiConsumeRequest;
+import com.example.atlex.domain.ai.dto.request.DescriptionSuggestionRequest;
 import com.example.atlex.domain.ai.dto.request.ParagraphSuggestionRequest;
 import com.example.atlex.domain.ai.dto.request.TitleSuggestionRequest;
 import com.example.atlex.domain.ai.dto.response.AiSuggestionResponse;
@@ -10,6 +11,7 @@ import com.example.atlex.global.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,12 +46,12 @@ public class AiSuggestionController implements AiSuggestionControllerDocs {
     @PostMapping("/description")
     public ResponseEntity<ApiResponse<AiSuggestionResponse>> suggestDescription(
         @Valid @RequestBody
-        com.example.atlex.domain.ai.dto.request.DescriptionSuggestionRequest request) {
+        DescriptionSuggestionRequest request) {
         AiSuggestionResponse response = aiSuggestionService.suggestDescription(request);
         return ResponseEntity.ok(ApiResponse.success(response, "요약 추천이 생성되었습니다."));
     }
 
-    @org.springframework.web.bind.annotation.GetMapping("/tokens")
+    @GetMapping("/tokens")
     public ResponseEntity<ApiResponse<AiTokenResponse>> getTokenStatus() {
         AiTokenResponse response = aiSuggestionService.getTokenStatus();
         return ResponseEntity.ok(ApiResponse.success(response, "토큰 상태를 조회했습니다."));

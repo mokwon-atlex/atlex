@@ -28,13 +28,7 @@ public class FollowService {
 
     @Transactional
     public FollowStatusResponse follow(String targetUserId, User loginUser) {
-        if (loginUser == null) {
-            throw new AuthenticationException();
-        }
-        User targetUser = userReader.getActiveUserByUserId(targetUserId);
-        if (targetUser.getId().equals(loginUser.getId())) {
-            throw new SelfFollowNotAllowedException();
-        }
+        User targetUser = resolveTargetUser(targetUserId, loginUser);
 
         if (!followRepository.existsByFollowerAndFollowing(loginUser, targetUser)) {
             followRepository.save(Follow.builder().follower(loginUser).following(targetUser).build());
@@ -46,6 +40,13 @@ public class FollowService {
 
     @Transactional
     public FollowStatusResponse unfollow(String targetUserId, User loginUser) {
+        User targetUser = resolveTargetUser(targetUserId, loginUser);
+
+        followRepository.deleteByFollowerAndFollowing(loginUser, targetUser);
+        return buildStatusResponse(targetUser, false);
+    }
+
+    private User resolveTargetUser(String targetUserId, User loginUser) {
         if (loginUser == null) {
             throw new AuthenticationException();
         }
@@ -53,9 +54,7 @@ public class FollowService {
         if (targetUser.getId().equals(loginUser.getId())) {
             throw new SelfFollowNotAllowedException();
         }
-
-        followRepository.deleteByFollowerAndFollowing(loginUser, targetUser);
-        return buildStatusResponse(targetUser, false);
+        return targetUser;
     }
 
     @Transactional(readOnly = true)

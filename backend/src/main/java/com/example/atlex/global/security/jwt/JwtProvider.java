@@ -72,8 +72,7 @@ public class JwtProvider {
 
     // 시큐리티 인증 객체 생성 — 만료 토큰은 거부 (validateAccessToken 이후 호출)
     public Authentication getAuthentication(String token) {
-        String id = Jwts.parserBuilder().setSigningKey(key).build()
-            .parseClaimsJws(token).getBody().getSubject();
+        String id = parseClaims(token).getSubject();
         UserDetails userDetails = userDetailsService.loadUserById(Long.parseLong(id));
         return new UsernamePasswordAuthenticationToken(userDetails, "", userDetails.getAuthorities());
     }
@@ -81,7 +80,7 @@ public class JwtProvider {
     // 유효성 검사
     public boolean validateToken(String token) {
         try {
-            Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
+            parseClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
@@ -98,9 +97,7 @@ public class JwtProvider {
 
     private boolean validateTokenType(String token, String expectedTokenType) {
         try {
-            Claims claims = Jwts.parserBuilder().setSigningKey(key).build()
-                .parseClaimsJws(token).getBody();
-            return expectedTokenType.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
+            return expectedTokenType.equals(parseClaims(token).get(TOKEN_TYPE_CLAIM, String.class));
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
@@ -108,8 +105,11 @@ public class JwtProvider {
 
     // 토큰에서 PK 추출
     public Long getUserPk(String token) {
-        return Long.parseLong(Jwts.parserBuilder().setSigningKey(key).build()
-            .parseClaimsJws(token).getBody().getSubject());
+        return Long.parseLong(parseClaims(token).getSubject());
+    }
+
+    private Claims parseClaims(String token) {
+        return Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token).getBody();
     }
 
 }

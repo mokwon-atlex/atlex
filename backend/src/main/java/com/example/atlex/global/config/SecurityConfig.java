@@ -8,6 +8,8 @@ import com.example.atlex.global.response.ApiResponse;
 import com.example.atlex.global.security.jwt.JwtAuthenticationFilter;
 import com.example.atlex.global.security.jwt.JwtProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -69,25 +71,19 @@ public class SecurityConfig {
 
         http.headers(headers -> headers.frameOptions(options -> options.sameOrigin()))
             .exceptionHandling(exception -> exception
-                .authenticationEntryPoint((request, response, authException) -> {
-                    response.setStatus(401);
-                    response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write(
-                        objectMapper.writeValueAsString(ApiResponse.fail(ErrorCode.AUTHENTICATION_ERROR)));
-                })
-                .accessDeniedHandler((request, response, accessDeniedException) -> {
-                    response.setStatus(403);
-                    response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write(
-                        objectMapper.writeValueAsString(ApiResponse.fail(ErrorCode.ACCESS_DENIED)));
-                }))
+                .authenticationEntryPoint((request, response, authException) -> writeErrorResponse(response, 401,
+                    ErrorCode.AUTHENTICATION_ERROR))
+                .accessDeniedHandler((request, response, accessDeniedException) -> writeErrorResponse(response, 403,
+                    ErrorCode.ACCESS_DENIED)))
             .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, objectMapper),
                 UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
+
+    private void writeErrorResponse(HttpServletResponse response, int status, ErrorCode errorCode) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write(objectMapper.writeValueAsString(ApiResponse.fail(errorCode)));
+    }
 }
-/**
- * BCryptPasswordEncoder : UserService에서 @RequiredArgsConstructor로 주입받아 encode() 사용
- * CSRF disable : Stateless REST API는 세션 미사용으로 CSRF 위험이 낮아 비활성화
- */

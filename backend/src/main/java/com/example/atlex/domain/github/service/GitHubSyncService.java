@@ -42,14 +42,8 @@ public class GitHubSyncService {
      */
     @Transactional
     public void syncPost(Long postId, Long userId, SyncType syncType) {
-        Optional<GitHubSyncConfig> configOpt = gitHubSyncConfigRepository.findByUser_Id(userId);
-        if (configOpt.isEmpty()) {
-            return;
-        }
-
-        GitHubSyncConfig config = configOpt.get();
-        if (!Boolean.TRUE.equals(config.getIsEnabled()) || config.getRepositoryName() == null
-            || config.getRepositoryName().isBlank()) {
+        GitHubSyncConfig config = findEnabledConfig(userId);
+        if (config == null) {
             return;
         }
 
@@ -63,37 +57,13 @@ public class GitHubSyncService {
         config.startSync();
 
         try {
-            String commitSha = executePostSync(config, postId, syncType, targetPathHolder);
-            config.recordSyncSuccess();
-
-            GitHubSyncLog syncLog = GitHubSyncLog.builder()
-                .userId(userId)
-                .postId(postId)
-                .postTitle(post.getTitle())
-                .syncType(syncType)
-                .targetPath(targetPathHolder[0])
-                .status(SyncLogStatus.SUCCESS)
-                .commitSha(commitSha)
-                .build();
-            gitHubSyncLogRepository.save(syncLog);
-
+            String commitSha = executePostSync(config, post, syncType, targetPathHolder);
+            recordSyncSuccess(config, userId, postId, post.getTitle(), syncType, targetPathHolder[0], commitSha);
             log.info("GitHub 자동 백업 성공: user={}, repo={}, file={}, sha={}",
                 config.getGithubUsername(), config.getRepositoryName(), targetPathHolder[0], commitSha);
         } catch (Exception e) {
             String errorMsg = e.getMessage() != null ? e.getMessage() : "알 수 없는 오류";
-            config.recordSyncFailure(errorMsg);
-
-            GitHubSyncLog failLog = GitHubSyncLog.builder()
-                .userId(userId)
-                .postId(postId)
-                .postTitle(post.getTitle())
-                .syncType(syncType)
-                .targetPath(targetPathHolder[0])
-                .status(SyncLogStatus.FAILED)
-                .errorMessage(errorMsg)
-                .build();
-            gitHubSyncLogRepository.save(failLog);
-
+            recordSyncFailure(config, userId, postId, post.getTitle(), syncType, targetPathHolder[0], errorMsg);
             log.error("GitHub 자동 백업 실패: user={}, repo={}, file={}, reason={}",
                 config.getGithubUsername(), config.getRepositoryName(), targetPathHolder[0], errorMsg);
         }
@@ -104,14 +74,8 @@ public class GitHubSyncService {
      */
     @Transactional
     public void syncDeletePost(Long postId, String postTitle, Long userId) {
-        Optional<GitHubSyncConfig> configOpt = gitHubSyncConfigRepository.findByUser_Id(userId);
-        if (configOpt.isEmpty()) {
-            return;
-        }
-
-        GitHubSyncConfig config = configOpt.get();
-        if (!Boolean.TRUE.equals(config.getIsEnabled()) || config.getRepositoryName() == null
-            || config.getRepositoryName().isBlank()) {
+        GitHubSyncConfig config = findEnabledConfig(userId);
+        if (config == null) {
             return;
         }
 
@@ -125,36 +89,12 @@ public class GitHubSyncService {
 
         try {
             String commitSha = executeDeleteSync(config, postId, postTitle, targetPathHolder);
-            config.recordSyncSuccess();
-
-            GitHubSyncLog syncLog = GitHubSyncLog.builder()
-                .userId(userId)
-                .postId(postId)
-                .postTitle(postTitle)
-                .syncType(SyncType.DELETE)
-                .targetPath(targetPathHolder[0])
-                .status(SyncLogStatus.SUCCESS)
-                .commitSha(commitSha)
-                .build();
-            gitHubSyncLogRepository.save(syncLog);
-
+            recordSyncSuccess(config, userId, postId, postTitle, SyncType.DELETE, targetPathHolder[0], commitSha);
             log.info("GitHub 파일 삭제 동기화 성공: repo={}, file={}, sha={}",
                 config.getRepositoryName(), targetPathHolder[0], commitSha);
         } catch (Exception e) {
             String errorMsg = e.getMessage() != null ? e.getMessage() : "삭제 커밋 오류";
-            config.recordSyncFailure(errorMsg);
-
-            GitHubSyncLog failLog = GitHubSyncLog.builder()
-                .userId(userId)
-                .postId(postId)
-                .postTitle(postTitle)
-                .syncType(SyncType.DELETE)
-                .targetPath(targetPathHolder[0])
-                .status(SyncLogStatus.FAILED)
-                .errorMessage(errorMsg)
-                .build();
-            gitHubSyncLogRepository.save(failLog);
-
+            recordSyncFailure(config, userId, postId, postTitle, SyncType.DELETE, targetPathHolder[0], errorMsg);
             log.error("GitHub 파일 삭제 커밋 실패: {}", targetPathHolder[0], e);
         }
     }
@@ -174,8 +114,7 @@ public class GitHubSyncService {
         GitHubSyncConfig config = gitHubSyncConfigRepository.findByUser_Id(userId)
             .orElseThrow(() -> new GitHubApiException("GitHub 연동 설정을 찾을 수 없습니다."));
 
-        if (!Boolean.TRUE.equals(config.getIsEnabled()) || config.getRepositoryName() == null
-            || config.getRepositoryName().isBlank()) {
+        if (!isSyncEnabled(config)) {
             throw new GitHubApiException("GitHub 동기화 설정이 비활성화되어 있거나 설정되지 않았습니다.");
         }
 
@@ -186,7 +125,9 @@ public class GitHubSyncService {
             if (logItem.getSyncType() == SyncType.DELETE) {
                 commitSha = executeDeleteSync(config, logItem.getPostId(), logItem.getPostTitle(), null);
             } else {
-                commitSha = executePostSync(config, logItem.getPostId(), logItem.getSyncType(), null);
+                Post post = postReader.findWithUserById(logItem.getPostId())
+                    .orElseThrow(() -> new GitHubApiException("동기화 대상 게시글을 찾을 수 없습니다: postId=" + logItem.getPostId()));
+                commitSha = executePostSync(config, post, logItem.getSyncType(), null);
             }
             config.recordSyncSuccess();
             logItem.markSuccess(commitSha);
@@ -202,12 +143,53 @@ public class GitHubSyncService {
         return GitHubSyncLogResponse.from(logItem);
     }
 
+    private GitHubSyncConfig findEnabledConfig(Long userId) {
+        return gitHubSyncConfigRepository.findByUser_Id(userId)
+            .filter(this::isSyncEnabled)
+            .orElse(null);
+    }
+
+    private boolean isSyncEnabled(GitHubSyncConfig config) {
+        return Boolean.TRUE.equals(config.getIsEnabled())
+            && config.getRepositoryName() != null
+            && !config.getRepositoryName().isBlank();
+    }
+
+    private void recordSyncSuccess(
+        GitHubSyncConfig config, Long userId, Long postId, String postTitle,
+        SyncType syncType, String targetPath, String commitSha) {
+        config.recordSyncSuccess();
+        gitHubSyncLogRepository.save(GitHubSyncLog.builder()
+            .userId(userId)
+            .postId(postId)
+            .postTitle(postTitle)
+            .syncType(syncType)
+            .targetPath(targetPath)
+            .status(SyncLogStatus.SUCCESS)
+            .commitSha(commitSha)
+            .build());
+    }
+
+    private void recordSyncFailure(
+        GitHubSyncConfig config, Long userId, Long postId, String postTitle,
+        SyncType syncType, String targetPath, String errorMessage) {
+        config.recordSyncFailure(errorMessage);
+        gitHubSyncLogRepository.save(GitHubSyncLog.builder()
+            .userId(userId)
+            .postId(postId)
+            .postTitle(postTitle)
+            .syncType(syncType)
+            .targetPath(targetPath)
+            .status(SyncLogStatus.FAILED)
+            .errorMessage(errorMessage)
+            .build());
+    }
+
     /**
      * 게시글 동기화를 실제로 실행하고 생성된 커밋 SHA를 반환합니다.
      */
-    private String executePostSync(GitHubSyncConfig config, Long postId, SyncType syncType, String[] outPath) {
-        Post post = postReader.findWithUserById(postId)
-            .orElseThrow(() -> new GitHubApiException("동기화 대상 게시글을 찾을 수 없습니다: postId=" + postId));
+    private String executePostSync(GitHubSyncConfig config, Post post, SyncType syncType, String[] outPath) {
+        Long postId = post.getId();
 
         List<String> tags = postTagService.findTagNamesByPostId(postId);
         String markdown = FrontmatterUtils.buildMarkdown(post, tags);

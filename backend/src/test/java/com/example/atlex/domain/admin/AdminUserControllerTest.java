@@ -97,7 +97,7 @@ class AdminUserControllerTest {
             .password("pw")
             .name("비활성관리자")
             .active(false)
-            .role(com.example.atlex.domain.user.entity.UserRole.ADMIN)
+            .role(UserRole.ADMIN)
             .build());
         String inactiveToken = "Bearer " + jwtProvider.createAccessToken(inactiveAdmin.getId());
 
@@ -116,7 +116,7 @@ class AdminUserControllerTest {
             .name("잠긴관리자")
             .active(true)
             .lockedUntil(LocalDateTime.now().plusMinutes(30))
-            .role(com.example.atlex.domain.user.entity.UserRole.ADMIN)
+            .role(UserRole.ADMIN)
             .build());
         String lockedToken = "Bearer " + jwtProvider.createAccessToken(lockedAdmin.getId());
 
