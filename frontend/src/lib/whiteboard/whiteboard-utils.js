@@ -1,4 +1,111 @@
 export const WHITEBOARD_STORAGE_KEY = 'atlex_whiteboard_local_v1';
+export const WHITEBOARD_LOCAL_LIST_KEY = 'atlex_whiteboard_boards_v2';
+
+export const WHITEBOARD_SORT_OPTIONS = [
+  { value: 'recent', label: '최신 수정순' },
+  { value: 'name', label: '이름순' },
+  { value: 'nodes', label: '노드 많은 순' },
+];
+
+export const WHITEBOARD_TEMPLATES = [
+  {
+    id: 'blank',
+    label: '빈 보드',
+    description: '깨끗한 캔버스에서 자유롭게 시작',
+  },
+  {
+    id: 'mindmap',
+    label: '마인드맵',
+    description: '핵심 주제를 중심으로 가지를 확장',
+  },
+  {
+    id: 'brainstorm',
+    label: '브레인스토밍',
+    description: '스티커 메모와 분기로 아이디어 정리',
+  },
+];
+
+export function safeParseArray(raw, fallback = []) {
+  if (Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * 비로그인 사용자의 로컬 화이트보드 목록을 불러온다.
+ * 기존 단일 보드 키(`atlex_whiteboard_local_v1`)에 데이터가 있으면 자동 마이그레이션한다.
+ */
+export function loadLocalWhiteboards() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const rawList = localStorage.getItem(WHITEBOARD_LOCAL_LIST_KEY);
+    if (rawList) {
+      const parsed = JSON.parse(rawList);
+      if (Array.isArray(parsed)) return parsed;
+    }
+
+    const legacyRaw = localStorage.getItem(WHITEBOARD_STORAGE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw);
+      if (legacy && Array.isArray(legacy.nodes) && Array.isArray(legacy.edges)) {
+        const migrated = [
+          {
+            id: `local-${Date.now()}`,
+            title: legacy.title || '내 화이트보드',
+            nodesJson: JSON.stringify(legacy.nodes),
+            edgesJson: JSON.stringify(legacy.edges),
+            updatedAt: new Date().toISOString(),
+          },
+        ];
+        localStorage.setItem(WHITEBOARD_LOCAL_LIST_KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+    }
+  } catch {
+    // 스토리지 접근 또는 파싱 실패 시 빈 목록 반환
+  }
+  return [];
+}
+
+/**
+ * 비로그인 사용자의 로컬 화이트보드 목록을 저장한다.
+ */
+export function saveLocalWhiteboards(boards) {
+  if (typeof window === 'undefined') return false;
+  try {
+    localStorage.setItem(WHITEBOARD_LOCAL_LIST_KEY, JSON.stringify(boards));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 보드 수정 시각을 카드 메타 표시용 문자열로 변환한다.
+ */
+export function formatBoardDate(value) {
+  if (!value) return '방금 전';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs >= 0 && diffMs < 60_000) return '방금 전';
+  if (diffMs >= 0 && diffMs < 3_600_000) return `${Math.floor(diffMs / 60_000)}분 전`;
+
+  const sameYear = now.getFullYear() === date.getFullYear();
+  if (sameYear) {
+    return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}.${month}.${day}`;
+}
 
 export const NODE_COLORS = [
   { id: 'slate', label: '기본', bg: 'bg-card', border: 'border-border', fill: '#f8fafc', stroke: '#94a3b8' },

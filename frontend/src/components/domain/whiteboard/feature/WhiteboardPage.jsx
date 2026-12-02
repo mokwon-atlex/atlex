@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { WhiteboardCanvas } from '@/components/domain/whiteboard/feature/WhiteboardCanvas';
+import { WhiteboardCreateModal } from '@/components/domain/whiteboard/layout/WhiteboardCreateModal';
+import { WhiteboardGallery } from '@/components/domain/whiteboard/layout/WhiteboardGallery';
 import { WhiteboardToolbar } from '@/components/domain/whiteboard/layout/WhiteboardToolbar';
 import { WhiteboardToolPalette } from '@/components/domain/whiteboard/layout/WhiteboardToolPalette';
 import {
@@ -13,34 +15,31 @@ import {
   useWhiteboards,
 } from '@/hooks/queries/whiteboards/useWhiteboards';
 import {
-  WHITEBOARD_STORAGE_KEY,
   buildWhiteboardSvg,
   createNode,
   createTemplate,
+  loadLocalWhiteboards,
+  safeParseArray,
+  saveLocalWhiteboards,
 } from '@/lib/whiteboard/whiteboard-utils';
 import { useAuthStore } from '@/store/authStore';
 
-function safeParseArray(raw, fallback = []) {
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 /**
  * 마인드맵·브레인스토밍 화이트보드 페이지.
- * 로그인 사용자는 서버 API로 보드를 영속화하고, 비로그인 사용자는 로컬 스토리지로 즉시 작업할 수 있다.
+ * 기본 화면은 굿노트·태그 목록 스타일의 보드 갤러리이며, 보드를 선택하거나 새로 만들면 캔버스 편집 화면으로 전환된다.
+ * 로그인 사용자는 서버 API로, 비로그인 사용자는 브라우저 로컬 스토리지로 여러 보드를 관리할 수 있다.
  */
 export function WhiteboardPage() {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
-  const initialTemplate = createTemplate('mindmap');
+
+  const [viewMode, setViewMode] = useState('gallery');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [localBoards, setLocalBoards] = useState([]);
 
   const [activeBoardId, setActiveBoardId] = useState(null);
-  const [title, setTitle] = useState(initialTemplate.title);
-  const [nodes, setNodes] = useState(initialTemplate.nodes);
-  const [edges, setEdges] = useState(initialTemplate.edges);
+  const [title, setTitle] = useState('새 화이트보드');
+  const [nodes, setNodes] = useState([]);
+  const [edges, setEdges] = useState([]);
   const [history, setHistory] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
@@ -52,38 +51,42 @@ export function WhiteboardPage() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
 
-  const { data: boards = [] } = useWhiteboards({ enabled: isLoggedIn });
-  const { data: boardDetail } = useWhiteboard(activeBoardId, { enabled: isLoggedIn && Boolean(activeBoardId) });
+  const { data: serverBoards = [], isLoading: isServerLoading } = useWhiteboards({ enabled: isLoggedIn });
+  const { data: boardDetail } = useWhiteboard(activeBoardId, {
+    enabled: isLoggedIn && viewMode === 'editor' && Boolean(activeBoardId),
+  });
   const createBoard = useCreateWhiteboard();
   const updateBoard = useUpdateWhiteboard();
   const deleteBoard = useDeleteWhiteboard();
 
-  // 로그인 상태 진입 시 첫 번째 보드 자동 선택, 비로그인 시 localStorage 복원
-  useEffect(() => {
-    if (isLoggedIn) {
-      if (!activeBoardId && boards.length > 0) {
-        setActiveBoardId(boards[0].id);
-      }
-      return;
-    }
+  const boards = isLoggedIn ? serverBoards : localBoards;
 
-    try {
-      const saved = localStorage.getItem(WHITEBOARD_STORAGE_KEY);
-      if (!saved) return;
-      const parsed = JSON.parse(saved);
-      if (parsed && Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-        setTitle(parsed.title || '내 화이트보드');
-        setNodes(parsed.nodes);
-        setEdges(parsed.edges);
-      }
-    } catch {
-      // 로컬 스토리지 파싱 오류 시 기본 템플릿 유지
-    }
-  }, [activeBoardId, boards, isLoggedIn]);
-
-  // 서버에서 상세 보드 로드 시 상태 반영
+  // 비로그인 진입 시 로컬 스토리지에 저장된 다중 보드 목록 복원
   useEffect(() => {
-    if (!boardDetail) return;
+    if (isLoggedIn) return;
+    setLocalBoards(loadLocalWhiteboards());
+  }, [isLoggedIn]);
+
+  const applyBoardToEditor = useCallback((board) => {
+    setActiveBoardId(board.id);
+    setTitle(board.title || '새 화이트보드');
+    setNodes(safeParseArray(board.nodesJson));
+    setEdges(safeParseArray(board.edgesJson));
+    setHistory([]);
+    setRedoStack([]);
+    setIsDirty(false);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setConnectingFromId(null);
+    setActiveTool('select');
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+  }, []);
+
+  // 서버 상세 보드 응답이 도착하면 캔버스 상태를 최신 데이터로 동기화
+  useEffect(() => {
+    if (!isLoggedIn || viewMode !== 'editor' || !boardDetail) return;
+    if (boardDetail.id !== activeBoardId) return;
     setTitle(boardDetail.title);
     setNodes(safeParseArray(boardDetail.nodesJson));
     setEdges(safeParseArray(boardDetail.edgesJson));
@@ -92,7 +95,7 @@ export function WhiteboardPage() {
     setIsDirty(false);
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
-  }, [boardDetail]);
+  }, [activeBoardId, boardDetail, isLoggedIn, viewMode]);
 
   const pushSnapshot = useCallback(
     (nextNodes, nextEdges) => {
@@ -148,6 +151,8 @@ export function WhiteboardPage() {
   }, [edges, nodes, pushSnapshot, selectedEdgeId, selectedNodeId]);
 
   useEffect(() => {
+    if (viewMode !== 'editor') return;
+
     function handleKeyDown(event) {
       const tag = event.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -171,7 +176,7 @@ export function WhiteboardPage() {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleDeleteSelected, handleRedo, handleUndo, selectedEdgeId, selectedNodeId]);
+  }, [handleDeleteSelected, handleRedo, handleUndo, selectedEdgeId, selectedNodeId, viewMode]);
 
   function handleAddShape(type) {
     const offset = (nodes.length % 6) * 28;
@@ -210,7 +215,7 @@ export function WhiteboardPage() {
     setConnectingFromId(null);
   }
 
-  async function handleSave() {
+  async function handleSave({ silent = false } = {}) {
     const payload = {
       title: title.trim() || '새 화이트보드',
       nodesJson: JSON.stringify(nodes),
@@ -218,14 +223,23 @@ export function WhiteboardPage() {
     };
 
     if (!isLoggedIn) {
-      try {
-        localStorage.setItem(WHITEBOARD_STORAGE_KEY, JSON.stringify({ title: payload.title, nodes, edges }));
+      const now = new Date().toISOString();
+      const targetId = activeBoardId || `local-${Date.now()}`;
+      const exists = localBoards.some((b) => b.id === targetId);
+      const updatedBoard = { id: targetId, ...payload, updatedAt: now };
+      const nextList = exists
+        ? [updatedBoard, ...localBoards.filter((b) => b.id !== targetId)]
+        : [updatedBoard, ...localBoards];
+
+      if (saveLocalWhiteboards(nextList)) {
+        setLocalBoards(nextList);
+        setActiveBoardId(targetId);
         setIsDirty(false);
-        toast.success('브라우저에 임시 저장했습니다.');
-      } catch {
-        toast.error('로컬 저장에 실패했습니다.');
+        if (!silent) toast.success('브라우저에 저장했습니다.');
+        return true;
       }
-      return;
+      toast.error('로컬 저장에 실패했습니다.');
+      return false;
     }
 
     try {
@@ -236,43 +250,94 @@ export function WhiteboardPage() {
         if (created?.id) setActiveBoardId(created.id);
       }
       setIsDirty(false);
-      toast.success('화이트보드를 저장했습니다.');
+      if (!silent) toast.success('화이트보드를 저장했습니다.');
+      return true;
     } catch (error) {
       toast.error(error?.message || '저장에 실패했습니다.');
+      return false;
     }
   }
 
-  async function handleCreateBoard() {
-    const preset = createTemplate('blank');
+  function handleOpenBoard(board) {
+    applyBoardToEditor(board);
+    setViewMode('editor');
+  }
+
+  function handleSelectBoardInToolbar(boardId) {
+    const target = boards.find((board) => board.id === boardId);
+    if (!target) return;
+    applyBoardToEditor(target);
+  }
+
+  async function handleBackToGallery() {
+    if (isDirty) {
+      const saved = await handleSave({ silent: true });
+      if (!saved) return;
+    }
+    setViewMode('gallery');
+  }
+
+  async function handleCreateBoardFromModal({ title: nextTitle, preset }) {
+    const tpl = createTemplate(preset);
+    const payload = {
+      title: nextTitle.trim() || `화이트보드 ${boards.length + 1}`,
+      nodesJson: JSON.stringify(tpl.nodes),
+      edgesJson: JSON.stringify(tpl.edges),
+    };
+
     if (!isLoggedIn) {
-      pushSnapshot(preset.nodes, preset.edges);
-      setTitle(preset.title);
+      const created = {
+        id: `local-${Date.now()}`,
+        ...payload,
+        updatedAt: new Date().toISOString(),
+      };
+      const nextList = [created, ...localBoards];
+      if (!saveLocalWhiteboards(nextList)) {
+        toast.error('새 보드 생성에 실패했습니다.');
+        return;
+      }
+      setLocalBoards(nextList);
+      setIsCreateModalOpen(false);
+      applyBoardToEditor(created);
+      setViewMode('editor');
+      toast.success('새 화이트보드를 만들었습니다.');
       return;
     }
+
     try {
-      const created = await createBoard.mutateAsync({
-        title: `화이트보드 ${boards.length + 1}`,
-        nodesJson: '[]',
-        edgesJson: '[]',
-      });
-      if (created?.id) setActiveBoardId(created.id);
+      const created = await createBoard.mutateAsync(payload);
+      setIsCreateModalOpen(false);
+      if (created?.id) {
+        applyBoardToEditor(created);
+        setViewMode('editor');
+      }
       toast.success('새 화이트보드를 만들었습니다.');
     } catch (error) {
       toast.error(error?.message || '보드 생성에 실패했습니다.');
     }
   }
 
-  async function handleDeleteBoard() {
-    if (!activeBoardId) return;
+  async function handleDeleteBoard(targetBoard) {
+    const targetId = targetBoard?.id ?? activeBoardId;
+    if (!targetId) return;
+
+    if (!isLoggedIn) {
+      const nextList = localBoards.filter((b) => b.id !== targetId);
+      saveLocalWhiteboards(nextList);
+      setLocalBoards(nextList);
+      if (activeBoardId === targetId) {
+        setActiveBoardId(null);
+        setViewMode('gallery');
+      }
+      toast.success('화이트보드를 삭제했습니다.');
+      return;
+    }
+
     try {
-      await deleteBoard.mutateAsync(activeBoardId);
-      const remaining = boards.filter((b) => b.id !== activeBoardId);
-      setActiveBoardId(remaining[0]?.id ?? null);
-      if (remaining.length === 0) {
-        const blank = createTemplate('blank');
-        setTitle(blank.title);
-        setNodes(blank.nodes);
-        setEdges(blank.edges);
+      await deleteBoard.mutateAsync(targetId);
+      if (activeBoardId === targetId) {
+        setActiveBoardId(null);
+        setViewMode('gallery');
       }
       toast.success('화이트보드를 삭제했습니다.');
     } catch (error) {
@@ -297,97 +362,119 @@ export function WhiteboardPage() {
   const selectedEdge = edges.find((e) => e.id === selectedEdgeId) ?? null;
 
   return (
-    <div className="flex h-[calc(100vh-73px)] min-h-[600px] flex-col overflow-hidden border-t border-border bg-background text-foreground">
-      <WhiteboardToolbar
-        boards={boards}
-        activeBoardId={activeBoardId}
-        onSelectBoard={setActiveBoardId}
-        onCreateBoard={handleCreateBoard}
-        onDeleteBoard={handleDeleteBoard}
-        title={title}
-        onTitleChange={(next) => {
-          setTitle(next);
-          setIsDirty(true);
-        }}
-        onApplyTemplate={(preset) => {
-          const tpl = createTemplate(preset);
-          setTitle(tpl.title);
-          pushSnapshot(tpl.nodes, tpl.edges);
-        }}
-        onSave={handleSave}
-        isSaving={createBoard.isPending || updateBoard.isPending}
-        isDirty={isDirty}
-        isLoggedIn={isLoggedIn}
-        canUndo={history.length > 0}
-        canRedo={redoStack.length > 0}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        zoom={zoom}
-        onZoomIn={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
-        onZoomOut={() => setZoom((z) => Math.max(0.35, Number((z - 0.15).toFixed(2))))}
-        onZoomReset={() => {
-          setZoom(1);
-          setPan({ x: 0, y: 0 });
-        }}
-        onExportSvg={handleExportSvg}
-      />
-
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <WhiteboardToolPalette
-          activeTool={activeTool}
-          onSelectTool={(tool) => {
-            setActiveTool(tool);
-            setConnectingFromId(null);
-          }}
-          onAddShape={handleAddShape}
-          selectedNode={selectedNode}
-          selectedEdge={selectedEdge}
-          onChangeNodeColor={(nodeId, color) =>
-            pushSnapshot(
-              nodes.map((n) => (n.id === nodeId ? { ...n, color } : n)),
-              edges,
-            )
-          }
-          onDeleteSelected={handleDeleteSelected}
+    <>
+      {viewMode === 'gallery' ? (
+        <WhiteboardGallery
+          boards={boards}
+          isLoading={isLoggedIn && isServerLoading}
+          isLoggedIn={isLoggedIn}
+          onOpenBoard={handleOpenBoard}
+          onOpenCreateModal={() => setIsCreateModalOpen(true)}
+          onDeleteBoard={handleDeleteBoard}
         />
+      ) : (
+        <div className="flex h-[calc(100vh-73px)] min-h-[600px] flex-col overflow-hidden border-t border-border bg-background text-foreground">
+          <WhiteboardToolbar
+            boards={boards}
+            activeBoardId={activeBoardId}
+            onBackToGallery={handleBackToGallery}
+            onSelectBoard={handleSelectBoardInToolbar}
+            onCreateBoard={() => setIsCreateModalOpen(true)}
+            onDeleteBoard={() => handleDeleteBoard()}
+            title={title}
+            onTitleChange={(next) => {
+              setTitle(next);
+              setIsDirty(true);
+            }}
+            onApplyTemplate={(preset) => {
+              const tpl = createTemplate(preset);
+              setTitle(tpl.title);
+              pushSnapshot(tpl.nodes, tpl.edges);
+            }}
+            onSave={() => handleSave()}
+            isSaving={createBoard.isPending || updateBoard.isPending}
+            isDirty={isDirty}
+            isLoggedIn={isLoggedIn}
+            canUndo={history.length > 0}
+            canRedo={redoStack.length > 0}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            zoom={zoom}
+            onZoomIn={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
+            onZoomOut={() => setZoom((z) => Math.max(0.35, Number((z - 0.15).toFixed(2))))}
+            onZoomReset={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
+            onExportSvg={handleExportSvg}
+          />
 
-        <WhiteboardCanvas
-          nodes={nodes}
-          edges={edges}
-          activeTool={activeTool}
-          selectedNodeId={selectedNodeId}
-          selectedEdgeId={selectedEdgeId}
-          connectingFromId={connectingFromId}
-          pan={pan}
-          zoom={zoom}
-          onPanChange={setPan}
-          onZoomChange={setZoom}
-          onSelectNode={setSelectedNodeId}
-          onSelectEdge={setSelectedEdgeId}
-          onMoveNode={handleMoveNode}
-          onCommitMove={() => {
-            setHistory((prev) => [...prev.slice(-29), { nodes, edges }]);
-            setIsDirty(true);
-          }}
-          onUpdateNodeText={(nodeId, text) =>
-            pushSnapshot(
-              nodes.map((n) => (n.id === nodeId ? { ...n, text } : n)),
-              edges,
-            )
-          }
-          onUpdateEdgeLabel={(edgeId, label) =>
-            pushSnapshot(
-              nodes,
-              edges.map((e) => (e.id === edgeId ? { ...e, label } : e)),
-            )
-          }
-          onConnectNode={handleConnectNode}
-        />
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            <WhiteboardToolPalette
+              activeTool={activeTool}
+              onSelectTool={(tool) => {
+                setActiveTool(tool);
+                setConnectingFromId(null);
+              }}
+              onAddShape={handleAddShape}
+              selectedNode={selectedNode}
+              selectedEdge={selectedEdge}
+              onChangeNodeColor={(nodeId, color) =>
+                pushSnapshot(
+                  nodes.map((n) => (n.id === nodeId ? { ...n, color } : n)),
+                  edges,
+                )
+              }
+              onDeleteSelected={handleDeleteSelected}
+            />
 
-        <div className="pointer-events-none absolute right-4 bottom-4 z-10 rounded-lg border border-border/70 bg-card/85 px-3 py-1.5 text-[11px] text-muted-foreground backdrop-blur">
-          더블클릭: 텍스트/라벨 편집 · Ctrl+휠: 확대/축소 · Delete: 삭제
+            <WhiteboardCanvas
+              nodes={nodes}
+              edges={edges}
+              activeTool={activeTool}
+              selectedNodeId={selectedNodeId}
+              selectedEdgeId={selectedEdgeId}
+              connectingFromId={connectingFromId}
+              pan={pan}
+              zoom={zoom}
+              onPanChange={setPan}
+              onZoomChange={setZoom}
+              onSelectNode={setSelectedNodeId}
+              onSelectEdge={setSelectedEdgeId}
+              onMoveNode={handleMoveNode}
+              onCommitMove={() => {
+                setHistory((prev) => [...prev.slice(-29), { nodes, edges }]);
+                setIsDirty(true);
+              }}
+              onUpdateNodeText={(nodeId, text) =>
+                pushSnapshot(
+                  nodes.map((n) => (n.id === nodeId ? { ...n, text } : n)),
+                  edges,
+                )
+              }
+              onUpdateEdgeLabel={(edgeId, label) =>
+                pushSnapshot(
+                  nodes,
+                  edges.map((e) => (e.id === edgeId ? { ...e, label } : e)),
+                )
+              }
+              onConnectNode={handleConnectNode}
+            />
+
+            <div className="pointer-events-none absolute right-4 bottom-4 z-10 rounded-lg border border-border/70 bg-card/85 px-3 py-1.5 text-[11px] text-muted-foreground backdrop-blur">
+              더블클릭: 텍스트/라벨 편집 · Ctrl+휠: 확대/축소 · Delete: 삭제
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      <WhiteboardCreateModal
+        open={isCreateModalOpen}
+        defaultTitle={`화이트보드 ${boards.length + 1}`}
+        isCreating={createBoard.isPending}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreate={handleCreateBoardFromModal}
+      />
+    </>
   );
 }
