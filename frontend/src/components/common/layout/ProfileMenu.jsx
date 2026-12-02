@@ -114,12 +114,6 @@ export default function ProfileMenu() {
           그래프 뷰
         </Link>
         <Link
-          href="/tag_list"
-          className="flex w-full items-center rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
-        >
-          태그 목록
-        </Link>
-        <Link
           href="/whiteboard"
           className="flex w-full items-center rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
         >

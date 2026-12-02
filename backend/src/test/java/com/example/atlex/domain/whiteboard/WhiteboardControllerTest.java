@@ -99,7 +99,9 @@ class WhiteboardControllerTest {
         mockMvc.perform(get("/api/v1/whiteboards")
             .header("Authorization", ownerToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data[0].id").value(boardId));
+            .andExpect(jsonPath("$.data[0].id").value(boardId))
+            .andExpect(jsonPath("$.data[0].nodesJson").value("[{\"id\":\"n1\",\"type\":\"mind\",\"text\":\"핵심 주제\"}]"))
+            .andExpect(jsonPath("$.data[0].edgesJson").value("[]"));
 
         mockMvc.perform(get("/api/v1/whiteboards/" + boardId)
             .header("Authorization", otherToken))

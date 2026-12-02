@@ -1,16 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { Download, FilePlus2, GitBranch, Maximize2, Minus, Plus, Redo2, Save, Trash2, Undo2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  FilePlus2,
+  GitBranch,
+  Maximize2,
+  Minus,
+  Plus,
+  Redo2,
+  Save,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { Button } from '@/components/common/ui/button';
 import { Input } from '@/components/common/ui/input';
 
 /**
- * 화이트보드 상단 툴바: 보드 전환, 제목 편집, 템플릿, 실행 취소/다시 실행, 줌, 저장 및 SVG 내보내기.
+ * 화이트보드 상단 툴바: 목록 복귀, 보드 전환, 제목 편집, 템플릿, 실행 취소/다시 실행, 줌, 저장 및 SVG 내보내기.
  */
 export function WhiteboardToolbar({
   boards = [],
   activeBoardId,
+  onBackToGallery,
   onSelectBoard,
   onCreateBoard,
   onDeleteBoard,
@@ -34,6 +47,19 @@ export function WhiteboardToolbar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card/90 px-4 py-2.5 backdrop-blur">
       <div className="flex flex-wrap items-center gap-2">
+        {onBackToGallery ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onBackToGallery}
+            className="h-8 gap-1.5 px-2.5 text-xs font-semibold"
+          >
+            <ArrowLeft className="size-3.5" />
+            보드 목록
+          </Button>
+        ) : null}
+
         <Link
           href="/graph"
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -42,11 +68,14 @@ export function WhiteboardToolbar({
           그래프 뷰
         </Link>
 
-        {isLoggedIn && boards.length > 0 ? (
+        {boards.length > 0 ? (
           <select
             aria-label="화이트보드 선택"
             value={activeBoardId ?? ''}
-            onChange={(e) => onSelectBoard?.(Number(e.target.value))}
+            onChange={(e) => {
+              const target = boards.find((board) => String(board.id) === e.target.value);
+              if (target) onSelectBoard?.(target.id);
+            }}
             className="h-8 max-w-[180px] rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground"
           >
             {boards.map((board) => (
@@ -65,7 +94,7 @@ export function WhiteboardToolbar({
           className="h-8 w-44 text-xs font-semibold sm:w-56"
         />
 
-        {isLoggedIn ? (
+        {onCreateBoard ? (
           <Button
             type="button"
             variant="outline"
@@ -77,7 +106,7 @@ export function WhiteboardToolbar({
           </Button>
         ) : null}
 
-        {isLoggedIn && activeBoardId ? (
+        {activeBoardId && onDeleteBoard ? (
           <Button
             type="button"
             variant="ghost"
