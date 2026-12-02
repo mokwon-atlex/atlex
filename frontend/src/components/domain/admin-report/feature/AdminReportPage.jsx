@@ -139,7 +139,7 @@ function AdminReportContent() {
  */
 export function AdminReportPage() {
   return (
-    <main className="flex min-h-screen flex-col bg-background">
+    <main className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,var(--muted),var(--background)_45%)]">
       <Header />
       <div className="mx-auto w-full max-w-content-narrow flex-1 px-4 pb-10 pt-5 sm:px-6 lg:px-8">
         <RequireAuth redirectTo="/admin/login">

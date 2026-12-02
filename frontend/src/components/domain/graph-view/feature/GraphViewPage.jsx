@@ -1,6 +1,5 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { HelpCircle, LoaderCircle, Maximize2, Minus, Plus, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +10,7 @@ import { GraphToolbar } from '@/components/domain/graph-view/layout/GraphToolbar
 import { CanvasButton } from '@/components/domain/graph-view/ui/CanvasButton';
 import { GraphLegend } from '@/components/domain/graph-view/ui/GraphLegend';
 import { NodePopup } from '@/components/domain/graph-view/ui/NodePopup';
-import { fetchPostGraph, fetchPostGraphByPostId } from '@/lib/api/graph';
+import { usePostGraph } from '@/hooks/queries/graph/usePostGraph';
 import { computeGraphLayout, toGraphViewData } from '@/lib/graph-view/graph-api-data';
 import {
   GRAPH_THEME_STORAGE_KEY,
@@ -116,25 +115,16 @@ export default function GraphViewPage({ categoryId, loadGraph, minScore, postId,
     }
   }, []);
 
-  const graphQuery = useQuery({
-    queryKey: ['post-graph', { categoryId, minScore, postId, userId: requestedUserId }],
-    queryFn: () => {
-      const query = { categoryId, minScore, postId, userId: requestedUserId };
-
-      if (loadGraph) {
-        return loadGraph(query);
-      }
-
-      if (activeTab === 'mine') {
-        return fetchPostGraph({ categoryId, minScore, userId: requestedUserId });
-      }
-
-      return postId != null
-        ? fetchPostGraphByPostId(postId, { minScore })
-        : fetchPostGraph({ categoryId, minScore, userId: requestedUserId });
+  const graphQuery = usePostGraph(
+    {
+      categoryId,
+      minScore,
+      postId: activeTab === 'mine' ? undefined : postId,
+      userId: requestedUserId,
+      loadGraph,
     },
-    enabled: activeTab !== 'mine' || Boolean(resolvedCurrentUserId),
-  });
+    { enabled: activeTab !== 'mine' || Boolean(resolvedCurrentUserId) },
+  );
 
   const graphData = useMemo(() => toGraphViewData(graphQuery.data), [graphQuery.data]);
   const { edges, posts } = graphData;
