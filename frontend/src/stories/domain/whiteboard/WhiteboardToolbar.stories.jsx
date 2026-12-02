@@ -29,5 +29,6 @@ export const LoggedIn = {
     canUndo: true,
     canRedo: true,
     zoom: 1.15,
+    onBackToGallery: () => {},
   },
 };

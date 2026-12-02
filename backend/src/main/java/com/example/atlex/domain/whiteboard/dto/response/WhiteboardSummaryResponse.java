@@ -15,12 +15,16 @@ public class WhiteboardSummaryResponse {
 
     private Long id;
     private String title;
+    private String nodesJson;
+    private String edgesJson;
     private LocalDateTime updatedAt;
 
     public static WhiteboardSummaryResponse from(Whiteboard whiteboard) {
         return WhiteboardSummaryResponse.builder()
             .id(whiteboard.getId())
             .title(whiteboard.getTitle())
+            .nodesJson(whiteboard.getNodesJson())
+            .edgesJson(whiteboard.getEdgesJson())
             .updatedAt(whiteboard.getUpdatedAt())
             .build();
     }
