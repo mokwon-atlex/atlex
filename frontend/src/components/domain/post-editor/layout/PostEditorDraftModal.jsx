@@ -5,6 +5,8 @@ import PostEditorDraftCard from '@/components/domain/post-editor/ui/PostEditorDr
 
 export default function PostEditorDraftModal({
   drafts = [],
+  isLoading = false,
+  syncNotice = '',
   isOpen,
   onClose,
   onLoadDraft, // (draft) => void — 로드 버튼 핸들러
@@ -19,11 +21,15 @@ export default function PostEditorDraftModal({
       <DialogContent size="xl" className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold tracking-tight">임시 저장 목록</DialogTitle>
-          <DialogDescription>총 {drafts.length}개</DialogDescription>
+          <DialogDescription>
+            {syncNotice ? `${syncNotice} · ` : ''}총 {drafts.length}개
+          </DialogDescription>
         </DialogHeader>
 
         <div className="mt-2 space-y-4">
-          {drafts.length > 0 ? (
+          {isLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">임시 저장 목록을 불러오는 중입니다...</div>
+          ) : drafts.length > 0 ? (
             drafts.map((draft) => (
               <PostEditorDraftCard key={draft.id} draft={draft} onLoad={onLoadDraft} onDelete={onDeleteDraft} />
             ))

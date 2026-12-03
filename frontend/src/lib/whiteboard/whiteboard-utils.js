@@ -269,8 +269,7 @@ function escapeXml(value) {
     .replaceAll('"', '&quot;');
 }
 
-export function buildWhiteboardSvg({ title, nodes, edges }) {
-  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+function getWhiteboardBounds(nodes) {
   const padding = 60;
   const minX = nodes.length ? Math.min(...nodes.map((n) => n.x)) - padding : 0;
   const minY = nodes.length ? Math.min(...nodes.map((n) => n.y)) - padding : 0;
@@ -278,6 +277,12 @@ export function buildWhiteboardSvg({ title, nodes, edges }) {
   const maxY = nodes.length ? Math.max(...nodes.map((n) => n.y + n.height)) + padding : 500;
   const width = Math.max(400, maxX - minX);
   const height = Math.max(300, maxY - minY);
+  return { minX, minY, width, height };
+}
+
+export function buildWhiteboardSvg({ title, nodes, edges }) {
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  const { minX, minY, width, height } = getWhiteboardBounds(nodes);
 
   const edgeSvg = edges
     .map((edge) => {
@@ -322,4 +327,55 @@ export function buildWhiteboardSvg({ title, nodes, edges }) {
   ${edgeSvg}
   ${nodeSvg}
 </svg>`;
+}
+
+/**
+ * 화이트보드 SVG를 고해상도(최대 2x) PNG File 객체로 렌더링한다.
+ * 게시글 본문 삽입 시 기존 이미지 업로드 API와 XSS 정제 규칙을 그대로 통과하도록 변환한다.
+ */
+export async function renderWhiteboardToPngFile({ title, nodes, edges }) {
+  const { width, height } = getWhiteboardBounds(nodes);
+  const svgMarkup = buildWhiteboardSvg({ title, nodes, edges });
+  const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(svgBlob);
+
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('화이트보드 이미지 변환에 실패했습니다.'));
+      img.src = objectUrl;
+    });
+
+    const maxDim = Math.max(width, height, 1);
+    const scale = Math.min(2, 2400 / maxDim);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('브라우저 캔버스를 초기화할 수 없습니다.');
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    const pngBlob = await new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('화이트보드 PNG 생성에 실패했습니다.'));
+        }
+      }, 'image/png');
+    });
+
+    const normalizedName = (title || 'whiteboard').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+    const safeName = normalizedName || 'whiteboard';
+    return new File([pngBlob], `${safeName}.png`, { type: 'image/png' });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
