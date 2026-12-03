@@ -93,6 +93,10 @@ public enum ErrorCode {
     // 화이트보드
     WHITEBOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 화이트보드를 찾을 수 없습니다."),
 
+    // 공통 404 / 405
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
+
     // 500
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생하였습니다.");
 
