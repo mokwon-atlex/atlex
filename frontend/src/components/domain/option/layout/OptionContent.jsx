@@ -1,8 +1,10 @@
-import { ProfileSettingForm } from '@/components/domain/option/feature/ProfileSettingForm';
-import { PasswordSettingForm } from '@/components/domain/option/feature/PasswordSettingForm';
-import { NotificationSettingForm } from '@/components/domain/option/feature/NotificationSettingForm';
-import { PolicySettingForm } from '@/components/domain/option/feature/PolicySettingForm';
+import { BlogManageSettings } from '@/components/domain/blog-option/feature/BlogManageSettings';
+import BlogOptionGitHubSync from '@/components/domain/blog-option/feature/BlogOptionGitHubSync';
 import { DeleteAccountForm } from '@/components/domain/option/feature/DeleteAccountForm';
+import { NotificationSettingForm } from '@/components/domain/option/feature/NotificationSettingForm';
+import { PasswordSettingForm } from '@/components/domain/option/feature/PasswordSettingForm';
+import { PolicySettingForm } from '@/components/domain/option/feature/PolicySettingForm';
+import { ProfileSettingForm } from '@/components/domain/option/feature/ProfileSettingForm';
 
 function OptionContent({ activeMenu, hasPassword = true }) {
   return (
@@ -10,6 +12,8 @@ function OptionContent({ activeMenu, hasPassword = true }) {
       {activeMenu === 'profile' && <ProfileSettingForm />}
       {activeMenu === 'password' && <PasswordSettingForm hasPassword={hasPassword} />}
       {activeMenu === 'notification' && <NotificationSettingForm />}
+      {activeMenu === 'blog' && <BlogManageSettings />}
+      {activeMenu === 'github' && <BlogOptionGitHubSync />}
       {activeMenu === 'policy' && <PolicySettingForm />}
       {activeMenu === 'delete' && <DeleteAccountForm />}
     </div>

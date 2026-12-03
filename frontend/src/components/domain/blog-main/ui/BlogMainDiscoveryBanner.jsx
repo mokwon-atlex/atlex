@@ -67,7 +67,7 @@ const NODE_MAP = Object.fromEntries(GRAPH_NODES.map((node) => [node.id, node]));
  */
 function KnowledgeGraphSlide({ graphStats }) {
   return (
-    <div className="relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-lg bg-gradient-to-br from-muted/60 via-card to-card px-12 py-5 text-foreground sm:h-[304px] sm:px-14 sm:py-6">
+    <div className="relative flex min-h-[176px] flex-col justify-center overflow-hidden rounded-lg bg-gradient-to-br from-muted/60 via-card to-card px-11 py-4 text-foreground sm:h-[192px] sm:px-14 sm:py-5">
       {/* 은은한 방사형 배경 포인트 */}
       <div
         aria-hidden="true"
@@ -120,34 +120,32 @@ function KnowledgeGraphSlide({ graphStats }) {
         ))}
       </svg>
 
-      <div className="relative z-10 flex max-w-xl flex-col justify-between gap-4">
-        <div className="space-y-3">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-background/85 px-3 py-1 text-xs font-semibold text-muted-foreground backdrop-blur-xs">
-            <Sparkles className="size-3.5 text-primary" />
-            <span>AI 기술 블로그 · 지식 그래프</span>
-            {graphStats && graphStats.nodeCount > 0 ? (
-              <span className="border-l border-border pl-2 text-foreground">
-                문서 {graphStats.nodeCount} · 연결 {graphStats.edgeCount}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="space-y-2">
-            <h1 className="text-xl font-bold leading-snug tracking-[-0.04em] text-foreground sm:text-2xl">
-              글이 하나의 지식 그래프로 연결되는 개발 블로그
-            </h1>
-            <p className="max-w-lg text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
-              코드 블록·Mermaid 다이어그램·수식으로 정리한 기술 아티클을 태그와 문맥 그래프 뷰로 탐색하세요.
-            </p>
-          </div>
+      <div className="relative z-10 flex max-w-xl flex-col gap-2.5">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-background/85 px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground backdrop-blur-xs">
+          <Sparkles className="size-3 text-primary" />
+          <span>AI 기술 블로그 · 지식 그래프</span>
+          {graphStats && graphStats.nodeCount > 0 ? (
+            <span className="border-l border-border pl-2 text-foreground">
+              문서 {graphStats.nodeCount} · 연결 {graphStats.edgeCount}
+            </span>
+          ) : null}
         </div>
 
-        <div className="pt-1">
+        <div className="space-y-1">
+          <h1 className="text-lg font-bold leading-snug tracking-[-0.03em] text-foreground sm:text-xl">
+            글이 하나의 지식 그래프로 연결되는 개발 블로그
+          </h1>
+          <p className="line-clamp-1 max-w-lg text-xs leading-5 text-muted-foreground sm:text-[13px]">
+            코드 블록·Mermaid 다이어그램·수식으로 정리한 기술 아티클을 태그와 문맥 그래프 뷰로 탐색하세요.
+          </p>
+        </div>
+
+        <div>
           <Link
             href="/graph"
-            className="inline-flex h-9 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:opacity-95 sm:text-sm"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:opacity-95"
           >
-            <Network className="size-4" />
+            <Network className="size-3.5" />
             지식 그래프 탐색
           </Link>
         </div>
@@ -165,33 +163,32 @@ function DevTrendsSlide({ devTrends }) {
   const sourceLabel = devTrends?.sourceLabel ?? '추천 기술 이슈';
 
   return (
-    <div className="flex min-h-[280px] flex-col justify-between gap-3.5 rounded-2xl bg-gradient-to-br from-muted/60 via-card to-card px-12 py-5 sm:h-[304px] sm:px-14 sm:py-6">
+    <div className="flex min-h-[176px] flex-col justify-between gap-2.5 rounded-lg bg-gradient-to-br from-muted/60 via-card to-card px-11 py-3.5 sm:h-[192px] sm:px-14 sm:py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-3 py-1 text-xs font-semibold text-foreground">
-            <Newspaper className="size-3.5 text-primary" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+            <Newspaper className="size-3 text-primary" />
             주요 개발 이슈 · 요즘 뜨는 기술
           </span>
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
             {sourceLabel}
           </span>
         </div>
       </div>
 
-      <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:grid-rows-2">
+      <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 sm:grid-rows-2">
         {items.slice(0, 4).map((item) => {
           const cardContent = (
-            <div className="group/trend flex h-full items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/90 px-3.5 py-2.5 transition-all hover:border-primary/40 hover:bg-background hover:shadow-xs">
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="line-clamp-1 text-xs font-bold text-foreground transition-colors group-hover/trend:text-primary sm:text-sm">
+            <div className="group/trend flex h-full items-center justify-between gap-2.5 rounded-lg border border-border/80 bg-background/90 px-3 py-1.5 transition-all hover:border-primary/40 hover:bg-background hover:shadow-xs">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="line-clamp-1 text-xs font-semibold text-foreground transition-colors group-hover/trend:text-primary sm:text-[13px]">
                   {item.title}
                 </p>
-                {item.summary ? <p className="line-clamp-1 text-[11px] text-muted-foreground">{item.summary}</p> : null}
-                <p className="text-[11px] font-medium text-muted-foreground/80">
+                <p className="line-clamp-1 text-[11px] font-medium text-muted-foreground/80">
                   {item.source} · {item.publishedAt}
                 </p>
               </div>
-              <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover/trend:translate-x-0.5 group-hover/trend:-translate-y-0.5 group-hover/trend:text-primary" />
+              <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover/trend:translate-x-0.5 group-hover/trend:-translate-y-0.5 group-hover/trend:text-primary" />
             </div>
           );
 
