@@ -728,4 +728,26 @@ class PostControllerTest {
             .content("{\"title\":\"refresh token\",\"content\":\"본문\"}"))
             .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @DisplayName("5000자를 초과하는 긴 리치 텍스트 본문도 작성 및 수정할 수 있다")
+    void createAndUpdate_longContent_succeeds() throws Exception {
+        String longContent = "<p>" + "a".repeat(8000) + "</p>";
+
+        mockMvc.perform(post("/api/v1/posts")
+            .header("Authorization", "Bearer " + authorToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"긴 기술 아티클\",\"content\":\"" + longContent + "\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.title").value("긴 기술 아티클"));
+
+        String updatedContent = "<p>" + "b".repeat(12000) + "</p>";
+
+        mockMvc.perform(patch("/api/v1/posts/{id}", publicPostId)
+            .header("Authorization", "Bearer " + authorToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"content\":\"" + updatedContent + "\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.id").value(publicPostId));
+    }
 }

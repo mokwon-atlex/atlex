@@ -73,4 +73,18 @@ class KeywordExtractorTest {
 
         assertEquals(List.of("go"), result.keySet().stream().toList());
     }
+
+    @Test
+    @DisplayName("키워드 컬럼 최대 길이(100자)를 초과하는 긴 토큰은 제외한다")
+    void excludesTokensExceedingMaxLength() {
+        String longToken = "a".repeat(101);
+        Map<String, KeywordOccurrence> result = extractor.extract(
+            "Spring",
+            "<p>" + longToken + " boot</p>",
+            List.of());
+
+        assertEquals(1, result.get("spring").titleCount());
+        assertEquals(1, result.get("boot").contentCount());
+        assertFalse(result.containsKey(longToken));
+    }
 }

@@ -3,8 +3,54 @@ import BlogDetailContent from '@/components/domain/blog-detail/feature/BlogDetai
 import BlogDetailSidebar from '@/components/domain/blog-detail/feature/BlogDetailSidebar';
 import BlogDetailToc from '@/components/domain/blog-detail/ui/BlogDetailToc';
 import Header from '@/components/common/layout/Header';
+import { fetchPostById } from '@/lib/api/posts';
+import { getRichTextPreviewText } from '@/lib/post-editor/rich-text-html';
 import { loadBlogDetailData } from '@/lib/queries/blog-detail';
 import { stripHandle } from '@/lib/url/handle';
+
+function formatMetaDescription(text, fallback) {
+  if (!text) return fallback;
+  return text.length > 160 ? `${text.slice(0, 159).trimEnd()}…` : text;
+}
+
+export async function generateMetadata({ params }) {
+  const { username, postId } = await params;
+  const authorUserId = stripHandle(username);
+
+  try {
+    const post = await fetchPostById(postId);
+    if (!post || post.authorUserId !== authorUserId) {
+      return { title: '게시글을 찾을 수 없습니다' };
+    }
+
+    const title = post.title || '게시글';
+    const rawDescription = post.description?.trim() || getRichTextPreviewText(post.content);
+    const description = formatMetaDescription(rawDescription, `${title} — Atlex`);
+    const images = post.thumbnailUrl ? [post.thumbnailUrl] : undefined;
+
+    return {
+      title,
+      description,
+      openGraph: {
+        type: 'article',
+        title: `${title} | Atlex`,
+        description,
+        ...(images ? { images } : {}),
+      },
+      twitter: {
+        card: images ? 'summary_large_image' : 'summary',
+        title: `${title} | Atlex`,
+        description,
+        ...(images ? { images } : {}),
+      },
+    };
+  } catch {
+    return {
+      title: '게시글',
+      description: 'Atlex 기술 블로그 게시글입니다.',
+    };
+  }
+}
 
 export default async function BlogDetailPage({ params }) {
   const { username, postId } = await params;

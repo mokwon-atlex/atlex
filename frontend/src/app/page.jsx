@@ -5,8 +5,10 @@ import { loadGraphOverview, loadMainPosts, loadTagsByFilter } from '@/lib/querie
 import { loadDevTrends } from '@/lib/queries/dev-trends';
 
 export const metadata = {
-  title: 'User Blog Main',
-  description: 'User blog main page',
+  title: {
+    absolute: 'Atlex — 지식 그래프로 연결되는 개발자 블로그',
+  },
+  description: '트렌딩 기술 글, 지식 그래프, 화이트보드를 한곳에서 탐색하세요.',
 };
 
 export default async function MainPage({ searchParams }) {

@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 public class KeywordExtractor {
 
     private static final Pattern SPLIT_PATTERN = Pattern.compile("[^\\p{IsAlphabetic}\\p{IsDigit}]+");
+    private static final int MAX_TOKEN_LENGTH = 100;
 
     public Map<String, KeywordOccurrence> extract(String title, String content, List<String> tags) {
         Map<String, MutableOccurrence> occurrences = new LinkedHashMap<>();
@@ -40,7 +41,7 @@ public class KeywordExtractor {
 
         for (String rawToken : SPLIT_PATTERN.split(text.toLowerCase(Locale.ROOT))) {
             String token = rawToken.trim();
-            if (token.length() < 2) {
+            if (token.length() < 2 || token.length() > MAX_TOKEN_LENGTH) {
                 continue;
             }
             MutableOccurrence occurrence = occurrences.computeIfAbsent(token, ignored -> new MutableOccurrence());

@@ -94,7 +94,7 @@ CREATE TABLE posts (
     category_id BIGINT,
     title VARCHAR(200) NOT NULL,
     description VARCHAR(255),
-    content TEXT NOT NULL,
+    content MEDIUMTEXT NOT NULL,
     thumbnail_url VARCHAR(255),
     hits INT NOT NULL DEFAULT 0,
     likes INT NOT NULL DEFAULT 0,

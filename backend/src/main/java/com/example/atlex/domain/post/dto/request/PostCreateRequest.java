@@ -24,9 +24,9 @@ public class PostCreateRequest {
     @Size(max = 255, message = "설명은 255자 이하로 입력해주세요.")
     private String description;
 
-    @Schema(description = "본문 (최대 5000자)", example = "## 시작하기\nSpring Boot는 Java 기반 웹 프레임워크입니다...")
+    @Schema(description = "본문 (최대 100000자)", example = "## 시작하기\nSpring Boot는 Java 기반 웹 프레임워크입니다...")
     @NotBlank(message = "내용을 입력해주세요.")
-    @Size(max = 5000, message = "내용은 5000자 이하로 입력해주세요.")
+    @Size(max = 100000, message = "내용은 100000자 이하로 입력해주세요.")
     private String content;
 
     @Schema(description = "썸네일 이미지 URL (최대 255자, 선택)", example = "https://example.com/images/thumbnail.jpg")
