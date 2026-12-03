@@ -64,3 +64,20 @@ export const Empty = {
     onDeleteBoard: () => {},
   },
 };
+
+export const WithError = {
+  args: {
+    boards: [],
+    isLoggedIn: true,
+    errorMessage: '서버 내부 오류가 발생하였습니다. (HTTP 500)',
+    onRetry: () => {},
+    onOpenBoard: () => {},
+    onOpenCreateModal: () => {},
+    onDeleteBoard: () => {},
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent('HTTP 500');
+    await expect(canvas.getByRole('button', { name: '다시 시도' })).toBeVisible();
+  },
+};

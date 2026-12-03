@@ -12,7 +12,14 @@ import { cn } from '@/lib/utils';
  * 굿노트 스타일의 새 화이트보드 생성 모달.
  * 제목과 시작 템플릿(빈 보드·마인드맵·브레인스토밍)을 선택해 즉시 보드를 생성한다.
  */
-export function WhiteboardCreateModal({ open, defaultTitle = '새 화이트보드', isCreating = false, onClose, onCreate }) {
+export function WhiteboardCreateModal({
+  open,
+  defaultTitle = '새 화이트보드',
+  isCreating = false,
+  errorMessage = '',
+  onClose,
+  onCreate,
+}) {
   const [title, setTitle] = useState(defaultTitle);
   const [selectedPreset, setSelectedPreset] = useState('blank');
 
@@ -124,6 +131,15 @@ export function WhiteboardCreateModal({ open, defaultTitle = '새 화이트보�
               })}
             </div>
           </div>
+
+          {errorMessage ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+            >
+              {errorMessage}
+            </p>
+          ) : null}
 
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
