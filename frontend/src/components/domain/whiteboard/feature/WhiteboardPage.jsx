@@ -24,6 +24,13 @@ import {
 } from '@/lib/whiteboard/whiteboard-utils';
 import { useAuthStore } from '@/store/authStore';
 
+function formatWhiteboardError(error, fallbackMessage) {
+  if (!error) return '';
+  const baseMessage = error?.message || fallbackMessage;
+  const status = error?.status ?? error?.response?.status;
+  return status ? `${baseMessage} (HTTP ${status})` : baseMessage;
+}
+
 /**
  * 마인드맵·브레인스토밍 화이트보드 페이지.
  * 기본 화면은 굿노트·태그 목록 스타일의 보드 갤러리이며, 보드를 선택하거나 새로 만들면 캔버스 편집 화면으로 전환된다.
@@ -34,6 +41,7 @@ export function WhiteboardPage() {
 
   const [viewMode, setViewMode] = useState('gallery');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [localBoards, setLocalBoards] = useState([]);
 
   const [activeBoardId, setActiveBoardId] = useState(null);
@@ -51,7 +59,12 @@ export function WhiteboardPage() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
 
-  const { data: serverBoards = [], isLoading: isServerLoading } = useWhiteboards({ enabled: isLoggedIn });
+  const {
+    data: serverBoards = [],
+    isLoading: isServerLoading,
+    error: serverBoardsError,
+    refetch: refetchServerBoards,
+  } = useWhiteboards({ enabled: isLoggedIn });
   const { data: boardDetail } = useWhiteboard(activeBoardId, {
     enabled: isLoggedIn && viewMode === 'editor' && Boolean(activeBoardId),
   });
@@ -278,6 +291,7 @@ export function WhiteboardPage() {
   }
 
   async function handleCreateBoardFromModal({ title: nextTitle, preset }) {
+    setCreateError('');
     const tpl = createTemplate(preset);
     const payload = {
       title: nextTitle.trim() || `화이트보드 ${boards.length + 1}`,
@@ -293,7 +307,9 @@ export function WhiteboardPage() {
       };
       const nextList = [created, ...localBoards];
       if (!saveLocalWhiteboards(nextList)) {
-        toast.error('새 보드 생성에 실패했습니다.');
+        const message = '새 보드 생성에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.';
+        setCreateError(message);
+        toast.error(message);
         return;
       }
       setLocalBoards(nextList);
@@ -306,14 +322,20 @@ export function WhiteboardPage() {
 
     try {
       const created = await createBoard.mutateAsync(payload);
-      setIsCreateModalOpen(false);
-      if (created?.id) {
-        applyBoardToEditor(created);
-        setViewMode('editor');
+      if (!created?.id) {
+        const message = '보드 생성 응답이 올바르지 않습니다. 잠시 후 다시 시도해 주세요.';
+        setCreateError(message);
+        toast.error(message);
+        return;
       }
+      setIsCreateModalOpen(false);
+      applyBoardToEditor(created);
+      setViewMode('editor');
       toast.success('새 화이트보드를 만들었습니다.');
     } catch (error) {
-      toast.error(error?.message || '보드 생성에 실패했습니다.');
+      const message = formatWhiteboardError(error, '보드 생성에 실패했습니다.');
+      setCreateError(message);
+      toast.error(message);
     }
   }
 
@@ -360,6 +382,20 @@ export function WhiteboardPage() {
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEdge = edges.find((e) => e.id === selectedEdgeId) ?? null;
+  const galleryErrorMessage =
+    isLoggedIn && serverBoardsError
+      ? formatWhiteboardError(serverBoardsError, '화이트보드 목록을 불러오지 못했습니다.')
+      : '';
+
+  function handleOpenCreateModal() {
+    setCreateError('');
+    setIsCreateModalOpen(true);
+  }
+
+  function handleCloseCreateModal() {
+    setCreateError('');
+    setIsCreateModalOpen(false);
+  }
 
   return (
     <>
@@ -368,8 +404,10 @@ export function WhiteboardPage() {
           boards={boards}
           isLoading={isLoggedIn && isServerLoading}
           isLoggedIn={isLoggedIn}
+          errorMessage={galleryErrorMessage}
+          onRetry={isLoggedIn ? () => refetchServerBoards() : undefined}
           onOpenBoard={handleOpenBoard}
-          onOpenCreateModal={() => setIsCreateModalOpen(true)}
+          onOpenCreateModal={handleOpenCreateModal}
           onDeleteBoard={handleDeleteBoard}
         />
       ) : (
@@ -379,7 +417,7 @@ export function WhiteboardPage() {
             activeBoardId={activeBoardId}
             onBackToGallery={handleBackToGallery}
             onSelectBoard={handleSelectBoardInToolbar}
-            onCreateBoard={() => setIsCreateModalOpen(true)}
+            onCreateBoard={handleOpenCreateModal}
             onDeleteBoard={() => handleDeleteBoard()}
             title={title}
             onTitleChange={(next) => {
@@ -472,7 +510,8 @@ export function WhiteboardPage() {
         open={isCreateModalOpen}
         defaultTitle={`화이트보드 ${boards.length + 1}`}
         isCreating={createBoard.isPending}
-        onClose={() => setIsCreateModalOpen(false)}
+        errorMessage={createError}
+        onClose={handleCloseCreateModal}
         onCreate={handleCreateBoardFromModal}
       />
     </>

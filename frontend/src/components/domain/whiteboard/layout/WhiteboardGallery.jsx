@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Button } from '@/components/common/ui/button';
 import { Input } from '@/components/common/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/common/ui/tabs';
 import { WhiteboardCard } from '@/components/domain/whiteboard/ui/WhiteboardCard';
@@ -15,6 +16,8 @@ export function WhiteboardGallery({
   boards = [],
   isLoading = false,
   isLoggedIn = false,
+  errorMessage = '',
+  onRetry,
   onOpenBoard,
   onOpenCreateModal,
   onDeleteBoard,
@@ -91,6 +94,20 @@ export function WhiteboardGallery({
           <p className="mb-4 rounded-lg border border-border/70 bg-muted/40 px-3.5 py-2 text-xs text-muted-foreground">
             비로그인 상태에서는 보드가 현재 브라우저에 저장됩니다. 로그인하면 계정에 안전하게 동기화됩니다.
           </p>
+        ) : null}
+
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+          >
+            <span>{errorMessage}</span>
+            {onRetry ? (
+              <Button type="button" variant="outline" size="xs" onClick={onRetry}>
+                다시 시도
+              </Button>
+            ) : null}
+          </div>
         ) : null}
 
         {isLoading ? (

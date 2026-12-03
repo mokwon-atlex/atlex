@@ -123,4 +123,24 @@ class WhiteboardControllerTest {
             .header("Authorization", ownerToken))
             .andExpect(status().isNoContent());
     }
+
+    @Test
+    @DisplayName("잘못된 JSON 본문 요청은 500이 아닌 400 VALIDATION_ERROR를 반환한다")
+    void 잘못된_JSON_요청_400() throws Exception {
+        mockMvc.perform(post("/api/v1/whiteboards")
+            .header("Authorization", ownerToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{invalid-json"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 API 경로 요청은 500이 아닌 404 RESOURCE_NOT_FOUND를 반환한다")
+    void 존재하지_않는_경로_404() throws Exception {
+        mockMvc.perform(get("/api/v1/whiteboards-not-found")
+            .header("Authorization", ownerToken))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
 }

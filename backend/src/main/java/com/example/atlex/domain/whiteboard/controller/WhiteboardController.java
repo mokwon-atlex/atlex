@@ -4,6 +4,7 @@ import com.example.atlex.domain.whiteboard.dto.request.WhiteboardSaveRequest;
 import com.example.atlex.domain.whiteboard.dto.response.WhiteboardDetailResponse;
 import com.example.atlex.domain.whiteboard.dto.response.WhiteboardSummaryResponse;
 import com.example.atlex.domain.whiteboard.service.WhiteboardService;
+import com.example.atlex.global.exception.AuthenticationRequiredException;
 import com.example.atlex.global.response.ApiResponse;
 import com.example.atlex.global.security.principal.PrincipalDetails;
 import jakarta.validation.Valid;
@@ -37,7 +38,7 @@ public class WhiteboardController implements WhiteboardControllerDocs {
     public ResponseEntity<ApiResponse<List<WhiteboardSummaryResponse>>> getMyWhiteboards(
         @AuthenticationPrincipal
         PrincipalDetails principalDetails) {
-        List<WhiteboardSummaryResponse> response = whiteboardService.getMyWhiteboards(principalDetails.user().getId());
+        List<WhiteboardSummaryResponse> response = whiteboardService.getMyWhiteboards(requireUserId(principalDetails));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -49,7 +50,7 @@ public class WhiteboardController implements WhiteboardControllerDocs {
         @Valid @RequestBody
         WhiteboardSaveRequest request) {
         WhiteboardDetailResponse response = whiteboardService.createWhiteboard(
-            principalDetails.user().getId(),
+            requireUserId(principalDetails),
             request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
@@ -63,7 +64,7 @@ public class WhiteboardController implements WhiteboardControllerDocs {
         Long whiteboardId) {
         WhiteboardDetailResponse response = whiteboardService.getWhiteboard(
             whiteboardId,
-            principalDetails.user().getId());
+            requireUserId(principalDetails));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -78,7 +79,7 @@ public class WhiteboardController implements WhiteboardControllerDocs {
         WhiteboardSaveRequest request) {
         WhiteboardDetailResponse response = whiteboardService.updateWhiteboard(
             whiteboardId,
-            principalDetails.user().getId(),
+            requireUserId(principalDetails),
             request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -90,7 +91,14 @@ public class WhiteboardController implements WhiteboardControllerDocs {
         PrincipalDetails principalDetails,
         @PathVariable
         Long whiteboardId) {
-        whiteboardService.deleteWhiteboard(whiteboardId, principalDetails.user().getId());
+        whiteboardService.deleteWhiteboard(whiteboardId, requireUserId(principalDetails));
         return ResponseEntity.noContent().build();
+    }
+
+    private Long requireUserId(PrincipalDetails principalDetails) {
+        if (principalDetails == null || principalDetails.user() == null || principalDetails.user().getId() == null) {
+            throw new AuthenticationRequiredException();
+        }
+        return principalDetails.user().getId();
     }
 }
