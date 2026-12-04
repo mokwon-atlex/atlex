@@ -207,7 +207,7 @@ function resolveUploadErrorMessage(error, fallbackMessage) {
  * @param {File} file 업로드할 이미지 파일
  * @param {{ from: number, to: number } | null} [selection] 복원할 선택 범위
  */
-export async function uploadAndInsertImage(editor, file, selection = null, { alt } = {}) {
+export async function uploadAndInsertImage(editor, file, selection = null, { alt, whiteboardId } = {}) {
   if (!editor || !file) {
     return false;
   }
@@ -221,7 +221,13 @@ export async function uploadAndInsertImage(editor, file, selection = null, { alt
   try {
     const uploaded = await uploadImageFile(file);
     const chain = selection ? restoreSelection(editor, selection) : editor.chain().focus();
-    chain.setImage({ alt: alt || uploaded.originalName || file.name, src: uploaded.url }).run();
+    chain
+      .setImage({
+        alt: alt || uploaded.originalName || file.name,
+        src: uploaded.url,
+        ...(whiteboardId != null && { whiteboardId: String(whiteboardId) }),
+      })
+      .run();
     toast.success('이미지가 삽입되었습니다.', { id: toastId });
     return true;
   } catch (error) {

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@tiptap/react';
 import toast from 'react-hot-toast';
+import { uploadImageFile } from '@/lib/api/files';
+import { fetchWhiteboardById } from '@/lib/api/whiteboards';
 import { editorExtensions } from '@/lib/post-editor/rich-text-extensions';
 import {
   executePromptToolbarAction,
@@ -17,7 +19,8 @@ import {
   normalizeUrl,
   restoreSelection,
 } from '@/lib/post-editor/rich-text-utils';
-import { renderWhiteboardToPngFile, safeParseArray } from '@/lib/whiteboard/whiteboard-utils';
+import { loadLocalWhiteboards, renderWhiteboardToPngFile, safeParseArray } from '@/lib/whiteboard/whiteboard-utils';
+import { useAuthStore } from '@/store/authStore';
 
 // 이 훅은 "에디터 생성", "본문 상태 동기화", "툴바 버튼 연결" 세 가지를 한곳에 모은다.
 // 화면 컴포넌트는 복잡한 TipTap API 대신 이 훅이 돌려주는 값과 함수만 사용하면 된다.
@@ -200,6 +203,54 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
       },
     };
 
+    editor.storage.whiteboardSync = {
+      refreshAtPos: async (pos, whiteboardId) => {
+        if (typeof pos !== 'number' || !whiteboardId) {
+          return false;
+        }
+        const toastId = toast.loading('화이트보드 최신 내용을 반영하는 중입니다...');
+        try {
+          const isLoggedIn = Boolean(useAuthStore.getState().user?.userId);
+          let board = null;
+          if (isLoggedIn && !String(whiteboardId).startsWith('local-')) {
+            board = await fetchWhiteboardById(whiteboardId);
+          } else {
+            board = loadLocalWhiteboards().find((item) => String(item.id) === String(whiteboardId)) ?? null;
+          }
+          if (!board) {
+            throw new Error('원본 화이트보드를 찾을 수 없습니다.');
+          }
+          const nodes = safeParseArray(board.nodesJson, []);
+          const edges = safeParseArray(board.edgesJson, []);
+          const pngFile = await renderWhiteboardToPngFile({
+            title: board.title || '화이트보드',
+            nodes,
+            edges,
+          });
+          const uploaded = await uploadImageFile(pngFile);
+          const node = editor.state.doc.nodeAt(pos);
+          if (!node || node.type.name !== 'image') {
+            throw new Error('대상 다이어그램 이미지를 찾을 수 없습니다.');
+          }
+          editor
+            .chain()
+            .focus()
+            .setNodeSelection(pos)
+            .updateAttributes('image', {
+              src: uploaded.url,
+              alt: board.title || '화이트보드 다이어그램',
+              whiteboardId: String(board.id),
+            })
+            .run();
+          toast.success('화이트보드 다이어그램이 최신 버전으로 갱신되었습니다.', { id: toastId });
+          return true;
+        } catch (error) {
+          toast.error(error?.message || '화이트보드 최신 반영에 실패했습니다.', { id: toastId });
+          return false;
+        }
+      },
+    };
+
     return () => {
       if (editor?.storage?.mathBlock) {
         editor.storage.mathBlock.openModal = null;
@@ -332,6 +383,7 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
       });
       const inserted = await uploadAndInsertImage(editor, pngFile, whiteboardModalState.selection, {
         alt: board.title || '화이트보드 다이어그램',
+        whiteboardId: board.id,
       });
       if (inserted) {
         closeWhiteboardModal();

@@ -13,7 +13,7 @@ class HtmlSanitizerTest {
         String raw = """
             <h1>제목</h1>
             <script>alert('xss')</script>
-            <img src="/api/v1/files/test.png" alt="사진.png" onerror="alert(1)">
+            <img src="/api/v1/files/test.png" alt="사진.png" data-whiteboard-id="12" onerror="alert(1)">
             <img src="javascript:alert(2)" alt="bad">
             <a href="javascript:alert(3)" target="_blank">악성링크</a>
             <div data-type="math-block"><div class="post-editor-block__label">수식 (LaTeX)</div><pre class="post-editor-block__body"><code>E=mc^2</code></pre></div>
@@ -27,6 +27,7 @@ class HtmlSanitizerTest {
             .doesNotContain("javascript:")
             .contains("<h1>제목</h1>")
             .contains("src=\"/api/v1/files/test.png\"")
+            .contains("data-whiteboard-id=\"12\"")
             .contains("data-type=\"math-block\"");
     }
 
