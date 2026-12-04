@@ -3,6 +3,7 @@ package com.example.atlex.domain.post.repository;
 import com.example.atlex.domain.post.entity.PostDraft;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -11,6 +12,8 @@ import java.util.List;
 public interface PostDraftRepository extends JpaRepository<PostDraft, Long> {
 
     List<PostDraft> findAllByUser_IdOrderByUpdatedAtDesc(Long userId);
+
+    void deleteByUser_IdAndUpdatedAtBefore(Long userId, LocalDateTime cutoff);
 
     void deleteAllByUser_Id(Long userId);
 }

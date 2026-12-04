@@ -18,7 +18,10 @@ export function createPostDraft({ categoryId, title, description, content, tags,
 }
 
 /** 기존 게시글 임시 저장 수정 */
-export function updatePostDraft(draftId, { categoryId, title, description, content, tags, isPublic }) {
+export function updatePostDraft(
+  draftId,
+  { categoryId, title, description, content, tags, isPublic, expectedUpdatedAt, forceOverwrite },
+) {
   return apiClient.put(`/post-drafts/${draftId}`, {
     categoryId: categoryId ?? null,
     title,
@@ -26,6 +29,8 @@ export function updatePostDraft(draftId, { categoryId, title, description, conte
     content,
     tags,
     isPublic,
+    ...(expectedUpdatedAt != null && { expectedUpdatedAt }),
+    ...(typeof forceOverwrite === 'boolean' && { forceOverwrite }),
   });
 }
 
