@@ -5,6 +5,7 @@ import { Button } from '@/components/common/ui/button';
 export default function PostEditorTopBar({
   draftButtonLabel = '임시 저장 목록',
   saveDraftButtonLabel = '임시 저장',
+  autoSaveStatusLabel = '',
   logoLabel = '로고',
   onOpenDraftModal, // 임시 저장 목록 모달 열기 핸들러
   onRequestExit, // 로고 클릭 시 이탈/임시 저장 확인 핸들러
@@ -52,6 +53,11 @@ export default function PostEditorTopBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        {autoSaveStatusLabel && (
+          <span className="text-xs text-muted-foreground" aria-live="polite">
+            {autoSaveStatusLabel}
+          </span>
+        )}
         {remainingTokens !== null && maxTokens !== null && (
           <div className="rounded-full border border-border bg-muted/45 px-3 py-1 text-xs font-medium text-muted-foreground dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200">
             AI 토큰{' '}

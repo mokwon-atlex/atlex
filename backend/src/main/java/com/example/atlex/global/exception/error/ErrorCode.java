@@ -47,6 +47,9 @@ public enum ErrorCode {
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 게시글을 찾을 수 없습니다."),
     POST_DRAFT_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 임시 저장 글을 찾을 수 없습니다."),
 
+    // 409 Conflict - 임시 저장 동시 편집 충돌
+    POST_DRAFT_CONFLICT(HttpStatus.CONFLICT, "다른 탭이나 기기에서 임시 저장 글이 수정되었습니다."),
+
     // 403 Forbidden - 게시글
     POST_DELETE_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 게시글만 삭제할 수 있습니다."),
     POST_UPDATE_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 게시글만 수정할 수 있습니다."),

@@ -5,10 +5,11 @@
 // 상태·훅을 여기서 한 곳에서 관리하고, 각 Section 컴포넌트에 props로 내려준다.
 // 레이아웃 조합과 모달 열림 여부 외의 로직은 훅에 위임한다.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Alert, AlertDescription } from '@/components/common/ui/alert';
+import { Button } from '@/components/common/ui/button';
 import PostEditorContentSection from '@/components/domain/post-editor/layout/PostEditorContentSection';
 import PostEditorDraftModal from '@/components/domain/post-editor/layout/PostEditorDraftModal';
 import PostEditorLeaveModal from '@/components/domain/post-editor/layout/PostEditorLeaveModal';
@@ -93,9 +94,12 @@ function toDraftCardItem(serverDraft) {
     categoryId: serverDraft.categoryId ?? null,
     tags: Array.isArray(serverDraft.tags) ? serverDraft.tags : [],
     isPublic: serverDraft.isPublic ?? true,
+    rawUpdatedAt: serverDraft.updatedAt ?? null,
     updatedAt: formatDraftDate(serverDraft.updatedAt),
   };
 }
+
+const AUTO_SAVE_DEBOUNCE_MS = 15_000;
 
 /**
  * 게시글 작성/수정 공용 화면.
@@ -113,6 +117,10 @@ export default function PostEditorPage({ postId }) {
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [localDrafts, setLocalDrafts] = useState([]);
   const [activeDraftId, setActiveDraftId] = useState(null);
+  const [activeDraftUpdatedAt, setActiveDraftUpdatedAt] = useState(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState('idle');
+  const [lastAutoSavedAt, setLastAutoSavedAt] = useState('');
+  const [draftConflict, setDraftConflict] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState(null);
@@ -132,6 +140,7 @@ export default function PostEditorPage({ postId }) {
     data: serverDraftsData,
     isLoading: isServerDraftsLoading,
     isError: isServerDraftsError,
+    refetch: refetchServerDrafts,
   } = usePostDrafts({ enabled: isLoggedIn });
   const createPostDraftMutation = useCreatePostDraft();
   const updatePostDraftMutation = useUpdatePostDraft();
@@ -289,62 +298,134 @@ export default function PostEditorPage({ postId }) {
     };
   }, [hasUnsavedChanges]);
 
-  async function handleSaveDraft({ silent = false } = {}) {
-    if (!hasWrittenContent) {
-      setValidationError('임시 저장할 제목이나 본문을 입력해 주세요.');
-      return false;
-    }
-
-    const htmlSnapshot = richText.getHTML();
-    const draftPayload = {
-      categoryId,
-      title: title.trim() || '제목 없는 초안',
-      description: description.trim() || undefined,
-      content: htmlSnapshot,
-      tags: tagField.combinedTags,
-      isPublic,
-    };
-
-    if (isLoggedIn) {
-      try {
-        const saved =
-          activeDraftId != null
-            ? await updatePostDraftMutation.mutateAsync({ draftId: activeDraftId, ...draftPayload })
-            : await createPostDraftMutation.mutateAsync(draftPayload);
-        if (saved?.id != null) {
-          setActiveDraftId(saved.id);
+  const handleSaveDraft = useCallback(
+    async function handleSaveDraft({ silent = false, isAutoSave = false, forceOverwrite = false } = {}) {
+      if (!hasWrittenContent) {
+        if (!isAutoSave) {
+          setValidationError('임시 저장할 제목이나 본문을 입력해 주세요.');
         }
-        setSavedSnapshot({ title, html: htmlSnapshot });
-        toast.success('임시 저장되었습니다.');
-        return true;
-      } catch {
-        // 서버 임시 저장 실패 시 브라우저 로컬 저장소로 폴백해 작성 내용 유실을 막는다.
+        return false;
       }
-    }
 
-    const newDraft = {
-      id: `draft-${Date.now()}`,
-      title: draftPayload.title,
-      body: (getRichTextPreviewText(htmlSnapshot) || richText.bodyText || '').slice(0, 100),
-      content: htmlSnapshot,
-      description,
+      const htmlSnapshot = richText.getHTML();
+      const draftPayload = {
+        categoryId,
+        title: title.trim() || '제목 없는 초안',
+        description: description.trim() || undefined,
+        content: htmlSnapshot,
+        tags: tagField.combinedTags,
+        isPublic,
+      };
+
+      if (isLoggedIn) {
+        if (isAutoSave) {
+          setAutoSaveStatus('saving');
+        }
+        try {
+          const saved =
+            activeDraftId != null
+              ? await updatePostDraftMutation.mutateAsync({
+                  draftId: activeDraftId,
+                  ...draftPayload,
+                  expectedUpdatedAt: activeDraftUpdatedAt,
+                  forceOverwrite,
+                })
+              : await createPostDraftMutation.mutateAsync(draftPayload);
+          if (saved?.id != null) {
+            setActiveDraftId(saved.id);
+          }
+          if (saved?.updatedAt != null) {
+            setActiveDraftUpdatedAt(saved.updatedAt);
+          }
+          setDraftConflict(false);
+          setSavedSnapshot({ title, html: htmlSnapshot });
+          const timeLabel = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+          setLastAutoSavedAt(timeLabel);
+          setAutoSaveStatus('saved');
+          if (!isAutoSave) {
+            toast.success('임시 저장되었습니다.');
+          }
+          return true;
+        } catch (error) {
+          if (error?.status === 409 || error?.code === 'POST_DRAFT_CONFLICT') {
+            setAutoSaveStatus('idle');
+            setDraftConflict(true);
+            toast.error('다른 탭이나 기기에서 임시 저장 글이 수정되었습니다.');
+            return false;
+          }
+          setAutoSaveStatus('idle');
+          if (isAutoSave) {
+            return false;
+          }
+          // 수동 저장에서 서버 임시 저장 실패 시 브라우저 로컬 저장소로 폴백해 작성 내용 유실을 막는다.
+        }
+      }
+
+      const newDraft = {
+        id: `draft-${Date.now()}`,
+        title: draftPayload.title,
+        body: (getRichTextPreviewText(htmlSnapshot) || richText.bodyText || '').slice(0, 100),
+        content: htmlSnapshot,
+        description,
+        categoryId,
+        tags: tagField.combinedTags,
+        isPublic,
+        updatedAt: formatDraftDate(),
+      };
+
+      const nextDrafts = [newDraft, ...localDrafts.filter((d) => d.id !== newDraft.id)].slice(0, 30);
+      const success = saveStoredDrafts(nextDrafts);
+      if (success) {
+        setLocalDrafts(nextDrafts);
+        setSavedSnapshot({ title, html: htmlSnapshot });
+        toast.success(silent || !isLoggedIn ? '임시 저장되었습니다.' : '브라우저에 임시 저장되었습니다.');
+        return true;
+      }
+      setValidationError('임시 저장에 실패했습니다. 브라우저 저장소 용량을 확인해 주세요.');
+      return false;
+    },
+    [
+      activeDraftId,
+      activeDraftUpdatedAt,
       categoryId,
-      tags: tagField.combinedTags,
+      createPostDraftMutation,
+      description,
+      hasWrittenContent,
+      isLoggedIn,
       isPublic,
-      updatedAt: formatDraftDate(),
-    };
+      localDrafts,
+      richText,
+      tagField.combinedTags,
+      title,
+      updatePostDraftMutation,
+    ],
+  );
 
-    const nextDrafts = [newDraft, ...localDrafts.filter((d) => d.id !== newDraft.id)].slice(0, 30);
-    const success = saveStoredDrafts(nextDrafts);
-    if (success) {
-      setLocalDrafts(nextDrafts);
-      setSavedSnapshot({ title, html: htmlSnapshot });
-      toast.success(silent || !isLoggedIn ? '임시 저장되었습니다.' : '브라우저에 임시 저장되었습니다.');
-      return true;
-    }
-    setValidationError('임시 저장에 실패했습니다. 브라우저 저장소 용량을 확인해 주세요.');
-    return false;
-  }
+  // 작성 모드에서 로그인 사용자가 내용을 수정하면 15초 디바운스로 서버에 자동 임시 저장한다.
+  useEffect(() => {
+    if (isEditMode || !isLoggedIn || !hasWrittenContent || !hasUnsavedChanges) return;
+    if (draftConflict || isPublishModalOpen || activeMutation.isPending) return;
+
+    const timer = setTimeout(() => {
+      handleSaveDraft({ silent: true, isAutoSave: true });
+    }, AUTO_SAVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [
+    isEditMode,
+    isLoggedIn,
+    hasWrittenContent,
+    hasUnsavedChanges,
+    draftConflict,
+    isPublishModalOpen,
+    activeMutation.isPending,
+    currentHtml,
+    title,
+    description,
+    categoryId,
+    isPublic,
+    handleSaveDraft,
+  ]);
 
   function handleRequestExit() {
     if (hasUnsavedChanges) {
@@ -371,6 +452,8 @@ export default function PostEditorPage({ postId }) {
     if (!draft) return;
     const nextTitle = draft.title ?? '';
     setActiveDraftId(draft.isServer ? draft.id : null);
+    setActiveDraftUpdatedAt(draft.isServer ? (draft.rawUpdatedAt ?? null) : null);
+    setDraftConflict(false);
     setTitle(nextTitle);
     setDescription(draft.description ?? '');
     setCategoryId(draft.categoryId ?? null);
@@ -397,6 +480,8 @@ export default function PostEditorPage({ postId }) {
         await deletePostDraftMutation.mutateAsync(draft.id);
         if (activeDraftId === draft.id) {
           setActiveDraftId(null);
+          setActiveDraftUpdatedAt(null);
+          setDraftConflict(false);
         }
         toast.success('임시 저장 글을 삭제했습니다.');
       } catch (error) {
@@ -485,6 +570,33 @@ export default function PostEditorPage({ postId }) {
     });
   }
 
+  async function handleReloadConflictedDraft() {
+    if (!isLoggedIn) return;
+    try {
+      const result = await refetchServerDrafts();
+      const refreshedList = Array.isArray(result?.data) ? result.data.map(toDraftCardItem) : [];
+      const latest = refreshedList.find((item) => item.id === activeDraftId);
+      if (latest) {
+        handleLoadDraft(latest);
+        toast.success('최신 임시 저장 글을 불러왔습니다.');
+      } else {
+        setDraftConflict(false);
+        setActiveDraftId(null);
+        setActiveDraftUpdatedAt(null);
+        toast.error('해당 임시 저장 글이 삭제되었거나 찾을 수 없습니다.');
+      }
+    } catch {
+      toast.error('최신 임시 저장 글을 불러오지 못했습니다.');
+    }
+  }
+
+  const autoSaveStatusLabel =
+    autoSaveStatus === 'saving'
+      ? '자동 저장 중…'
+      : autoSaveStatus === 'saved' && lastAutoSavedAt
+        ? `${lastAutoSavedAt} 자동 저장됨`
+        : '';
+
   // 수정 모드에서 기존 글을 불러오는 중/실패했을 때는 폼 대신 상태 메시지를 보여준다.
   if (isEditMode && isPostLoading) {
     return <div className="p-7 text-center text-muted-foreground">불러오는 중…</div>;
@@ -501,6 +613,7 @@ export default function PostEditorPage({ postId }) {
           topBar={
             <PostEditorTopBar
               logoLabel={postEditorCopy.logoLabel}
+              autoSaveStatusLabel={autoSaveStatusLabel}
               onOpenDraftModal={() => setIsDraftModalOpen(true)}
               onRequestExit={handleRequestExit}
               remainingTokens={tokenStatus?.remainingTokens}
@@ -539,6 +652,29 @@ export default function PostEditorPage({ postId }) {
                 onDismissTitleSuggestion={aiSuggestion.dismissTitleSuggestion}
                 onRequestTitleSuggestion={aiSuggestion.requestTitleSuggestion}
               />
+
+              {draftConflict && (
+                <div className="mx-auto w-full max-w-[820px] px-5 pt-4 sm:px-8">
+                  <Alert variant="destructive">
+                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                      <span>다른 탭이나 기기에서 이 임시 저장 글이 수정되었습니다.</span>
+                      <div className="flex items-center gap-2">
+                        <Button type="button" variant="outline" size="xs" onClick={handleReloadConflictedDraft}>
+                          최신 초안 불러오기
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="xs"
+                          onClick={() => handleSaveDraft({ forceOverwrite: true })}
+                        >
+                          현재 내용으로 덮어쓰기
+                        </Button>
+                      </div>
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              )}
 
               {(validationError || activeMutation.isError || aiSuggestion.aiError) && (
                 <div className="mx-auto w-full max-w-[820px] px-5 pt-4 sm:px-8">
