@@ -416,7 +416,7 @@ export default function CategoryBlogHomeContent({ categories = [], feed, profile
       </Link>
     ),
     option: ({ icon: Icon, id, label }) => (
-      <Link key={id} href="/blog_option" aria-label={label} className={quickActionLinkClassName}>
+      <Link key={id} href="/option?tab=blog" aria-label={label} className={quickActionLinkClassName}>
         {Icon ? <Icon className="size-4" /> : null}
       </Link>
     ),

@@ -276,12 +276,6 @@ export function WhiteboardPage() {
     setViewMode('editor');
   }
 
-  function handleSelectBoardInToolbar(boardId) {
-    const target = boards.find((board) => board.id === boardId);
-    if (!target) return;
-    applyBoardToEditor(target);
-  }
-
   async function handleBackToGallery() {
     if (isDirty) {
       const saved = await handleSave({ silent: true });
@@ -413,21 +407,11 @@ export function WhiteboardPage() {
       ) : (
         <div className="flex h-[calc(100vh-73px)] min-h-[600px] flex-col overflow-hidden border-t border-border bg-background text-foreground">
           <WhiteboardToolbar
-            boards={boards}
-            activeBoardId={activeBoardId}
             onBackToGallery={handleBackToGallery}
-            onSelectBoard={handleSelectBoardInToolbar}
-            onCreateBoard={handleOpenCreateModal}
-            onDeleteBoard={() => handleDeleteBoard()}
             title={title}
             onTitleChange={(next) => {
               setTitle(next);
               setIsDirty(true);
-            }}
-            onApplyTemplate={(preset) => {
-              const tpl = createTemplate(preset);
-              setTitle(tpl.title);
-              pushSnapshot(tpl.nodes, tpl.edges);
             }}
             onSave={() => handleSave()}
             isSaving={createBoard.isPending || updateBoard.isPending}

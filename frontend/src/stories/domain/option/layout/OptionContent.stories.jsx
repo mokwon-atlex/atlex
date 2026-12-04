@@ -9,7 +9,7 @@ const meta = {
   argTypes: {
     activeMenu: {
       control: 'select',
-      options: ['profile', 'password', 'notification', 'policy', 'delete'],
+      options: ['profile', 'password', 'notification', 'blog', 'github', 'policy', 'delete'],
     },
   },
 };
