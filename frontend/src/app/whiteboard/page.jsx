@@ -9,11 +9,14 @@ export const metadata = {
 /**
  * 화이트보드 페이지(`/whiteboard`).
  */
-export default function Page() {
+export default async function Page({ searchParams }) {
+  const resolvedSearchParams = await searchParams;
+  const initialBoardId = typeof resolvedSearchParams?.boardId === 'string' ? resolvedSearchParams.boardId : null;
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       <Header />
-      <WhiteboardPage />
+      <WhiteboardPage initialBoardId={initialBoardId} />
     </main>
   );
 }
