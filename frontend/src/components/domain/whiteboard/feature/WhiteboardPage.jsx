@@ -36,15 +36,19 @@ function formatWhiteboardError(error, fallbackMessage) {
  * 기본 화면은 굿노트·태그 목록 스타일의 보드 갤러리이며, 보드를 선택하거나 새로 만들면 캔버스 편집 화면으로 전환된다.
  * 로그인 사용자는 서버 API로, 비로그인 사용자는 브라우저 로컬 스토리지로 여러 보드를 관리할 수 있다.
  */
-export function WhiteboardPage() {
+export function WhiteboardPage({ initialBoardId = null }) {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
 
-  const [viewMode, setViewMode] = useState('gallery');
+  const [viewMode, setViewMode] = useState(initialBoardId ? 'editor' : 'gallery');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createError, setCreateError] = useState('');
   const [localBoards, setLocalBoards] = useState([]);
 
-  const [activeBoardId, setActiveBoardId] = useState(null);
+  const [activeBoardId, setActiveBoardId] = useState(() => {
+    if (!initialBoardId) return null;
+    const numericId = Number(initialBoardId);
+    return Number.isFinite(numericId) && !String(initialBoardId).startsWith('local-') ? numericId : initialBoardId;
+  });
   const [title, setTitle] = useState('새 화이트보드');
   const [nodes, setNodes] = useState([]);
   const [edges, setEdges] = useState([]);
@@ -77,8 +81,21 @@ export function WhiteboardPage() {
   // 비로그인 진입 시 로컬 스토리지에 저장된 다중 보드 목록 복원
   useEffect(() => {
     if (isLoggedIn) return;
-    setLocalBoards(loadLocalWhiteboards());
-  }, [isLoggedIn]);
+    const loaded = loadLocalWhiteboards();
+    setLocalBoards(loaded);
+    if (initialBoardId) {
+      const matched = loaded.find((board) => String(board.id) === String(initialBoardId));
+      if (matched) {
+        setActiveBoardId(matched.id);
+        setTitle(matched.title || '새 화이트보드');
+        setNodes(safeParseArray(matched.nodesJson));
+        setEdges(safeParseArray(matched.edgesJson));
+        setViewMode('editor');
+      } else {
+        setViewMode('gallery');
+      }
+    }
+  }, [initialBoardId, isLoggedIn]);
 
   const applyBoardToEditor = useCallback((board) => {
     setActiveBoardId(board.id);

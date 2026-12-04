@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -148,5 +149,93 @@ class PostDraftControllerTest {
             .header("Authorization", ownerToken))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("POST_DRAFT_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("동시 편집 시 수정 시각이 다르면 409 충돌 반환 및 forceOverwrite 시 덮어쓰기 허용")
+    void 임시저장_동시편집_충돌감지_및_강제덮어쓰기() throws Exception {
+        PostDraftSaveRequest createRequest = new PostDraftSaveRequest(
+            null,
+            "초기 초안",
+            null,
+            "<p>초기 본문</p>",
+            List.of(),
+            true);
+
+        String createResponse = mockMvc.perform(post("/api/v1/post-drafts")
+            .header("Authorization", ownerToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(createRequest)))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        Long draftId = objectMapper.readTree(createResponse).path("data").path("id").asLong();
+        LocalDateTime staleTimestamp = LocalDateTime.now().minusMinutes(5);
+
+        String conflictJson = """
+            {
+              "categoryId": null,
+              "title": "충돌 초안",
+              "description": null,
+              "content": "<p>충돌 본문</p>",
+              "tags": [],
+              "isPublic": true,
+              "expectedUpdatedAt": "%s",
+              "forceOverwrite": false
+            }
+            """.formatted(staleTimestamp);
+
+        mockMvc.perform(put("/api/v1/post-drafts/" + draftId)
+            .header("Authorization", ownerToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(conflictJson))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("POST_DRAFT_CONFLICT"));
+
+        String forceJson = """
+            {
+              "categoryId": null,
+              "title": "강제 덮어쓰기 초안",
+              "description": null,
+              "content": "<p>강제 덮어쓰기 본문</p>",
+              "tags": [],
+              "isPublic": true,
+              "expectedUpdatedAt": "%s",
+              "forceOverwrite": true
+            }
+            """.formatted(staleTimestamp);
+
+        mockMvc.perform(put("/api/v1/post-drafts/" + draftId)
+            .header("Authorization", ownerToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(forceJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.title").value("강제 덮어쓰기 초안"));
+    }
+
+    @Test
+    @DisplayName("사용자별 임시 저장 최대 30개 초과 시 가장 오래된 초안 자동 정리")
+    void 임시저장_최대개수_초과_정리() throws Exception {
+        for (int i = 1; i <= 31; i++) {
+            PostDraftSaveRequest request = new PostDraftSaveRequest(
+                null,
+                "초안 " + i,
+                null,
+                "<p>본문 " + i + "</p>",
+                List.of(),
+                true);
+            mockMvc.perform(post("/api/v1/post-drafts")
+                .header("Authorization", ownerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/v1/post-drafts")
+            .header("Authorization", ownerToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.length()").value(30));
     }
 }

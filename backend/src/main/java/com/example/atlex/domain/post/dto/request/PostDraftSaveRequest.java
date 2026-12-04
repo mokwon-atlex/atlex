@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -37,4 +38,20 @@ public class PostDraftSaveRequest {
 
     @Schema(description = "발행 예정 공개 여부", example = "true")
     private Boolean isPublic;
+
+    @Schema(description = "낙관적 락 비교용 마지막 확인 수정 시각")
+    private LocalDateTime expectedUpdatedAt;
+
+    @Schema(description = "동시 편집 충돌 시 강제 덮어쓰기 여부", example = "false")
+    private Boolean forceOverwrite;
+
+    public PostDraftSaveRequest(
+        Long categoryId,
+        String title,
+        String description,
+        String content,
+        List<String> tags,
+        Boolean isPublic) {
+        this(categoryId, title, description, content, tags, isPublic, null, null);
+    }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { NodeViewWrapper } from '@tiptap/react';
-import { AlignCenter, AlignLeft, AlignRight, Trash2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 const SIZE_PRESETS = [
@@ -21,12 +21,26 @@ const ALIGN_OPTIONS = [
  * 에디터 내 이미지 노드 뷰.
  * 선택 또는 호버 시 크기 조절(25%, 50%, 75%, 100%) 및 정렬(좌, 중, 우), 삭제 툴바를 제공한다.
  */
-export default function ResizableImageNodeView({ node, updateAttributes, deleteNode, selected }) {
+export default function ResizableImageNodeView({ node, updateAttributes, deleteNode, selected, editor, getPos }) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isRefreshingBoard, setIsRefreshingBoard] = useState(false);
   const src = node.attrs?.src;
   const alt = node.attrs?.alt || '';
   const width = node.attrs?.width || '100%';
   const alignment = node.attrs?.alignment || 'center';
+  const whiteboardId = node.attrs?.whiteboardId || null;
+
+  async function handleRefreshWhiteboard() {
+    if (!whiteboardId || isRefreshingBoard) return;
+    const pos = typeof getPos === 'function' ? getPos() : null;
+    if (typeof pos !== 'number') return;
+    setIsRefreshingBoard(true);
+    try {
+      await editor?.storage?.whiteboardSync?.refreshAtPos?.(pos, whiteboardId);
+    } finally {
+      setIsRefreshingBoard(false);
+    }
+  }
 
   const showToolbar = selected || isHovered;
 
@@ -97,6 +111,34 @@ export default function ResizableImageNodeView({ node, updateAttributes, deleteN
                 );
               })}
             </div>
+
+            {/* 화이트보드 원본 연동 버튼 */}
+            {whiteboardId && (
+              <div className="mr-1 flex items-center gap-0.5 border-r border-border/60 pr-1 dark:border-zinc-700">
+                <a
+                  href={`/whiteboard?boardId=${encodeURIComponent(whiteboardId)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="원본 화이트보드 편집"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <ExternalLink className="size-3" />
+                  원본 편집
+                </a>
+                <button
+                  type="button"
+                  title="수정된 화이트보드 최신 반영"
+                  disabled={isRefreshingBoard}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleRefreshWhiteboard}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+                >
+                  <RefreshCw className={`size-3 ${isRefreshingBoard ? 'animate-spin' : ''}`} />
+                  최신 반영
+                </button>
+              </div>
+            )}
 
             {/* 삭제 버튼 */}
             <button

@@ -239,6 +239,16 @@ export const editorExtensions = [
             };
           },
         },
+        whiteboardId: {
+          default: null,
+          parseHTML: (element) => element.getAttribute('data-whiteboard-id') || null,
+          renderHTML: (attributes) => {
+            if (!attributes.whiteboardId) return {};
+            return {
+              'data-whiteboard-id': String(attributes.whiteboardId),
+            };
+          },
+        },
       };
     },
     addNodeView() {
