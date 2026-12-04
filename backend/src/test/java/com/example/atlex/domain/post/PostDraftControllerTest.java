@@ -174,37 +174,43 @@ class PostDraftControllerTest {
         Long draftId = objectMapper.readTree(createResponse).path("data").path("id").asLong();
         LocalDateTime staleTimestamp = LocalDateTime.now().minusMinutes(5);
 
-        PostDraftSaveRequest conflictRequest = new PostDraftSaveRequest(
-            null,
-            "충돌 초안",
-            null,
-            "<p>충돌 본문</p>",
-            List.of(),
-            true,
-            staleTimestamp,
-            false);
+        String conflictJson = """
+            {
+              "categoryId": null,
+              "title": "충돌 초안",
+              "description": null,
+              "content": "<p>충돌 본문</p>",
+              "tags": [],
+              "isPublic": true,
+              "expectedUpdatedAt": "%s",
+              "forceOverwrite": false
+            }
+            """.formatted(staleTimestamp);
 
         mockMvc.perform(put("/api/v1/post-drafts/" + draftId)
             .header("Authorization", ownerToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(conflictRequest)))
+            .content(conflictJson))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("POST_DRAFT_CONFLICT"));
 
-        PostDraftSaveRequest forceRequest = new PostDraftSaveRequest(
-            null,
-            "강제 덮어쓰기 초안",
-            null,
-            "<p>강제 덮어쓰기 본문</p>",
-            List.of(),
-            true,
-            staleTimestamp,
-            true);
+        String forceJson = """
+            {
+              "categoryId": null,
+              "title": "강제 덮어쓰기 초안",
+              "description": null,
+              "content": "<p>강제 덮어쓰기 본문</p>",
+              "tags": [],
+              "isPublic": true,
+              "expectedUpdatedAt": "%s",
+              "forceOverwrite": true
+            }
+            """.formatted(staleTimestamp);
 
         mockMvc.perform(put("/api/v1/post-drafts/" + draftId)
             .header("Authorization", ownerToken)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(forceRequest)))
+            .content(forceJson))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.title").value("강제 덮어쓰기 초안"));
     }
