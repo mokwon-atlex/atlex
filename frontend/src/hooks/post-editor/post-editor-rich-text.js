@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@tiptap/react';
+import toast from 'react-hot-toast';
 import { editorExtensions } from '@/lib/post-editor/rich-text-extensions';
 import {
   executePromptToolbarAction,
@@ -16,6 +17,7 @@ import {
   normalizeUrl,
   restoreSelection,
 } from '@/lib/post-editor/rich-text-utils';
+import { renderWhiteboardToPngFile, safeParseArray } from '@/lib/whiteboard/whiteboard-utils';
 
 // 이 훅은 "에디터 생성", "본문 상태 동기화", "툴바 버튼 연결" 세 가지를 한곳에 모은다.
 // 화면 컴포넌트는 복잡한 TipTap API 대신 이 훅이 돌려주는 값과 함수만 사용하면 된다.
@@ -48,6 +50,10 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
   const [tableModalState, setTableModalState] = useState({
     isOpen: false,
     isTableActive: false,
+    selection: null,
+  });
+  const [whiteboardModalState, setWhiteboardModalState] = useState({
+    isOpen: false,
     selection: null,
   });
   const editorRef = useRef(null);
@@ -185,6 +191,15 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
       },
     };
 
+    editor.storage.whiteboardModal = {
+      openModal: ({ selection = null } = {}) => {
+        setWhiteboardModalState({
+          isOpen: true,
+          selection: selection ?? getSelectionSnapshot(editor),
+        });
+      },
+    };
+
     return () => {
       if (editor?.storage?.mathBlock) {
         editor.storage.mathBlock.openModal = null;
@@ -192,6 +207,7 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
       if (editor?.storage) {
         editor.storage.linkModal = null;
         editor.storage.tableModal = null;
+        editor.storage.whiteboardModal = null;
       }
     };
   }, [editor]);
@@ -297,6 +313,34 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
     editor.chain().focus().deleteTable().run();
   }
 
+  function closeWhiteboardModal() {
+    setWhiteboardModalState((prev) => ({ ...prev, isOpen: false }));
+  }
+
+  async function submitWhiteboardModal(board) {
+    if (!editor || !board) {
+      return;
+    }
+
+    try {
+      const nodes = safeParseArray(board.nodesJson, []);
+      const edges = safeParseArray(board.edgesJson, []);
+      const pngFile = await renderWhiteboardToPngFile({
+        title: board.title || '화이트보드',
+        nodes,
+        edges,
+      });
+      const inserted = await uploadAndInsertImage(editor, pngFile, whiteboardModalState.selection, {
+        alt: board.title || '화이트보드 다이어그램',
+      });
+      if (inserted) {
+        closeWhiteboardModal();
+      }
+    } catch (error) {
+      toast.error(error?.message || '화이트보드 다이어그램 삽입에 실패했습니다.');
+    }
+  }
+
   function executeToolbarItem(groupId, itemLabel) {
     if (!editor || groupId === 'font-color') {
       // 색상 그룹은 아직 실제 기능과 연결하지 않았으므로 여기서 막아 둔다.
@@ -366,6 +410,7 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
     closeLinkModal,
     closeMathModal,
     closeTableModal,
+    closeWhiteboardModal,
     deleteCurrentTable,
     editor,
     executeToolbarItem,
@@ -378,6 +423,8 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
     submitLinkModal,
     submitMathModal,
     submitTableModal,
+    submitWhiteboardModal,
     tableModalState,
+    whiteboardModalState,
   };
 }

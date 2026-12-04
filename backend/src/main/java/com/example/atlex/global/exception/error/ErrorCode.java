@@ -45,6 +45,7 @@ public enum ErrorCode {
 
     // 404 Not Found - 게시글
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 게시글을 찾을 수 없습니다."),
+    POST_DRAFT_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 임시 저장 글을 찾을 수 없습니다."),
 
     // 403 Forbidden - 게시글
     POST_DELETE_FORBIDDEN(HttpStatus.FORBIDDEN, "본인이 작성한 게시글만 삭제할 수 있습니다."),

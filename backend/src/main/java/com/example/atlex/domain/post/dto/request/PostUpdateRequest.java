@@ -25,9 +25,9 @@ public class PostUpdateRequest {
     @Size(max = 255, message = "설명은 255자 이하로 입력해주세요.")
     private String description;
 
-    @Schema(description = "변경할 본문 (최대 5000자, 선택)", example = "수정된 본문 내용입니다.")
+    @Schema(description = "변경할 본문 (최대 100000자, 선택)", example = "수정된 본문 내용입니다.")
     @NullOrNotBlank(message = "내용은 공백일 수 없습니다.")
-    @Size(max = 5000, message = "내용은 5000자 이하로 입력해주세요.")
+    @Size(max = 100000, message = "내용은 100000자 이하로 입력해주세요.")
     private String content;
 
     @Schema(description = "변경할 썸네일 URL (최대 255자, 선택, null 또는 빈 문자열이면 해제)", example = "https://example.com/images/new_thumbnail.jpg", nullable = true)

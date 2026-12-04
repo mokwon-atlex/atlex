@@ -66,8 +66,8 @@ export default function BlogOptionGitHubSync() {
             setConfig(connectedConfig);
             applyConfigToForm(connectedConfig);
             setNoticeMessage('GitHub 계정이 성공적으로 연동되었습니다.');
-            // URL에서 code, state 파라미터 정리
-            router.replace('/blog_option');
+            // URL에서 code, state 파라미터 정리 (통합 설정의 GitHub 탭 유지)
+            router.replace('/option?tab=github');
           }
         } catch (error) {
           if (!cancelled) {

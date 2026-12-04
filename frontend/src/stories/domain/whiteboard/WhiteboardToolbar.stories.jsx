@@ -18,11 +18,6 @@ export const Guest = {
 
 export const LoggedIn = {
   args: {
-    boards: [
-      { id: 1, title: '아키텍처 브레인스토밍' },
-      { id: 2, title: '스프링 시큐리티 정리' },
-    ],
-    activeBoardId: 1,
     title: '아키텍처 브레인스토밍',
     isLoggedIn: true,
     isDirty: false,

@@ -207,24 +207,26 @@ function resolveUploadErrorMessage(error, fallbackMessage) {
  * @param {File} file 업로드할 이미지 파일
  * @param {{ from: number, to: number } | null} [selection] 복원할 선택 범위
  */
-export async function uploadAndInsertImage(editor, file, selection = null) {
+export async function uploadAndInsertImage(editor, file, selection = null, { alt } = {}) {
   if (!editor || !file) {
-    return;
+    return false;
   }
 
   if (file.size > MAX_UPLOAD_SIZE_BYTES) {
     toast.error('이미지 크기는 최대 20MB까지 업로드할 수 있습니다.');
-    return;
+    return false;
   }
 
   const toastId = toast.loading('이미지를 업로드하는 중입니다...');
   try {
     const uploaded = await uploadImageFile(file);
     const chain = selection ? restoreSelection(editor, selection) : editor.chain().focus();
-    chain.setImage({ alt: uploaded.originalName || file.name, src: uploaded.url }).run();
+    chain.setImage({ alt: alt || uploaded.originalName || file.name, src: uploaded.url }).run();
     toast.success('이미지가 삽입되었습니다.', { id: toastId });
+    return true;
   } catch (error) {
     toast.error(resolveUploadErrorMessage(error, '이미지 업로드에 실패했습니다.'), { id: toastId });
+    return false;
   }
 }
 
@@ -339,9 +341,19 @@ function openMathBlockModal(editor, selection) {
   restoreSelection(editor, selection).insertMathBlock(latex.trim()).run();
 }
 
+// 화이트보드 버튼은 등록된 화이트보드 선택 모달을 연다.
+function openWhiteboardModal(editor, selection) {
+  if (typeof editor.storage?.whiteboardModal?.openModal === 'function') {
+    editor.storage.whiteboardModal.openModal({ selection });
+    return;
+  }
+  toast.error('화이트보드 선택 모달을 열 수 없습니다.');
+}
+
 const PROMPT_TOOLBAR_ACTIONS = {
   링크: openLinkModal,
   이미지: promptImage,
+  화이트보드: openWhiteboardModal,
   파일: promptFileLink,
   표: openTableModal,
   '수식(LaTeX)': openMathBlockModal,
