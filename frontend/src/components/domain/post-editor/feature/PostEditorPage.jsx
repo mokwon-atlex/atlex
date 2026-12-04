@@ -19,11 +19,30 @@ import PostEditorTableModal from '@/components/domain/post-editor/layout/PostEdi
 import PostEditorTitleSection from '@/components/domain/post-editor/layout/PostEditorTitleSection';
 import PostEditorToolRail from '@/components/domain/post-editor/layout/PostEditorToolRail';
 import PostEditorTopBar from '@/components/domain/post-editor/layout/PostEditorTopBar';
+import PostEditorWhiteboardModal from '@/components/domain/post-editor/layout/PostEditorWhiteboardModal';
 import PostEditorBottomBar from '@/components/domain/post-editor/layout/PostEditorBottomBar';
 import PostEditorCanvasLayout from '@/components/domain/post-editor/layout/PostEditorCanvasLayout';
 import PostEditorShell from '@/components/domain/post-editor/layout/PostEditorShell';
 import { postEditorCopy } from '@/data/post-editor/post-editor-copy';
 import { postEditorToolCategories } from '@/data/post-editor/post-editor-tool-categories';
+import usePostEditorAiSuggestion from '@/hooks/post-editor/post-editor-ai-suggestion';
+import usePostEditorRichText from '@/hooks/post-editor/post-editor-rich-text';
+import usePostEditorTags from '@/hooks/post-editor/post-editor-tags';
+import { useCreatePost } from '@/hooks/queries/posts/useCreatePost';
+import {
+  useCreatePostDraft,
+  useDeletePostDraft,
+  usePostDrafts,
+  useUpdatePostDraft,
+} from '@/hooks/queries/posts/usePostDrafts';
+import { useUpdatePost } from '@/hooks/queries/posts/useUpdatePost';
+import { usePost } from '@/hooks/queries/posts/usePost';
+import { useAiTokens } from '@/hooks/queries/ai/useAiTokens';
+import { createUserBlogCategory } from '@/lib/api/users';
+import { loadUserBlogCategories } from '@/lib/category/blog-categories';
+import { getRichTextPreviewText } from '@/lib/post-editor/rich-text-html';
+import { isPlainEmptyDocument } from '@/lib/post-editor/rich-text-utils';
+import { useAuthStore } from '@/store/authStore';
 
 const DRAFTS_STORAGE_KEY = 'atlex_post_editor_drafts';
 
@@ -48,18 +67,35 @@ function saveStoredDrafts(drafts) {
     return false;
   }
 }
-import usePostEditorAiSuggestion from '@/hooks/post-editor/post-editor-ai-suggestion';
-import usePostEditorRichText from '@/hooks/post-editor/post-editor-rich-text';
-import usePostEditorTags from '@/hooks/post-editor/post-editor-tags';
-import { useCreatePost } from '@/hooks/queries/posts/useCreatePost';
-import { useUpdatePost } from '@/hooks/queries/posts/useUpdatePost';
-import { usePost } from '@/hooks/queries/posts/usePost';
-import { useAiTokens } from '@/hooks/queries/ai/useAiTokens';
-import { createUserBlogCategory } from '@/lib/api/users';
-import { loadUserBlogCategories } from '@/lib/category/blog-categories';
-import { getRichTextPreviewText } from '@/lib/post-editor/rich-text-html';
-import { isPlainEmptyDocument } from '@/lib/post-editor/rich-text-utils';
-import { useAuthStore } from '@/store/authStore';
+
+function formatDraftDate(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return String(value ?? '');
+  }
+  return date.toLocaleDateString('ko-KR', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function toDraftCardItem(serverDraft) {
+  const html = serverDraft?.content ?? '';
+  return {
+    id: serverDraft.id,
+    isServer: true,
+    title: serverDraft.title?.trim() || '제목 없는 초안',
+    body: getRichTextPreviewText(html).slice(0, 100),
+    content: html,
+    description: serverDraft.description ?? '',
+    categoryId: serverDraft.categoryId ?? null,
+    tags: Array.isArray(serverDraft.tags) ? serverDraft.tags : [],
+    isPublic: serverDraft.isPublic ?? true,
+    updatedAt: formatDraftDate(serverDraft.updatedAt),
+  };
+}
 
 /**
  * 게시글 작성/수정 공용 화면.
@@ -75,7 +111,8 @@ export default function PostEditorPage({ postId }) {
   const [isDraftModalOpen, setIsDraftModalOpen] = useState(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
-  const [drafts, setDrafts] = useState([]);
+  const [localDrafts, setLocalDrafts] = useState([]);
+  const [activeDraftId, setActiveDraftId] = useState(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState(null);
@@ -90,9 +127,22 @@ export default function PostEditorPage({ postId }) {
   // 마지막 저장(또는 초기 로드) 기준 스냅샷 — 홈 이탈 시 임시 저장 확인 모달 노출 판단에 사용한다.
   const [savedSnapshot, setSavedSnapshot] = useState({ title: '', html: '<p></p>' });
 
+  const isLoggedIn = Boolean(userId);
+  const {
+    data: serverDraftsData,
+    isLoading: isServerDraftsLoading,
+    isError: isServerDraftsError,
+  } = usePostDrafts({ enabled: isLoggedIn });
+  const createPostDraftMutation = useCreatePostDraft();
+  const updatePostDraftMutation = useUpdatePostDraft();
+  const deletePostDraftMutation = useDeletePostDraft();
+
   useEffect(() => {
-    setDrafts(loadStoredDrafts());
+    setLocalDrafts(loadStoredDrafts());
   }, []);
+
+  const serverDrafts = Array.isArray(serverDraftsData) ? serverDraftsData.map(toDraftCardItem) : [];
+  const drafts = isLoggedIn && !isServerDraftsError ? serverDrafts : localDrafts;
 
   // tiptap 에디터 인스턴스·본문 텍스트·툴바 실행을 한 번에 관리하는 훅
   const richText = usePostEditorRichText();
@@ -239,39 +289,57 @@ export default function PostEditorPage({ postId }) {
     };
   }, [hasUnsavedChanges]);
 
-  function handleSaveDraft({ silent = false } = {}) {
+  async function handleSaveDraft({ silent = false } = {}) {
     if (!hasWrittenContent) {
       setValidationError('임시 저장할 제목이나 본문을 입력해 주세요.');
       return false;
     }
 
     const htmlSnapshot = richText.getHTML();
+    const draftPayload = {
+      categoryId,
+      title: title.trim() || '제목 없는 초안',
+      description: description.trim() || undefined,
+      content: htmlSnapshot,
+      tags: tagField.combinedTags,
+      isPublic,
+    };
+
+    if (isLoggedIn) {
+      try {
+        const saved =
+          activeDraftId != null
+            ? await updatePostDraftMutation.mutateAsync({ draftId: activeDraftId, ...draftPayload })
+            : await createPostDraftMutation.mutateAsync(draftPayload);
+        if (saved?.id != null) {
+          setActiveDraftId(saved.id);
+        }
+        setSavedSnapshot({ title, html: htmlSnapshot });
+        toast.success('임시 저장되었습니다.');
+        return true;
+      } catch {
+        // 서버 임시 저장 실패 시 브라우저 로컬 저장소로 폴백해 작성 내용 유실을 막는다.
+      }
+    }
+
     const newDraft = {
       id: `draft-${Date.now()}`,
-      title: title.trim() || '제목 없는 초안',
+      title: draftPayload.title,
       body: (getRichTextPreviewText(htmlSnapshot) || richText.bodyText || '').slice(0, 100),
       content: htmlSnapshot,
       description,
       categoryId,
       tags: tagField.combinedTags,
-      updatedAt: new Date().toLocaleDateString('ko-KR', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      isPublic,
+      updatedAt: formatDraftDate(),
     };
 
-    const nextDrafts = [newDraft, ...drafts.filter((d) => d.id !== newDraft.id)].slice(0, 30);
+    const nextDrafts = [newDraft, ...localDrafts.filter((d) => d.id !== newDraft.id)].slice(0, 30);
     const success = saveStoredDrafts(nextDrafts);
     if (success) {
-      setDrafts(nextDrafts);
+      setLocalDrafts(nextDrafts);
       setSavedSnapshot({ title, html: htmlSnapshot });
-      if (silent) {
-        toast.success('임시 저장되었습니다.');
-      } else {
-        alert('임시 저장이 완료되었습니다.');
-      }
+      toast.success(silent || !isLoggedIn ? '임시 저장되었습니다.' : '브라우저에 임시 저장되었습니다.');
       return true;
     }
     setValidationError('임시 저장에 실패했습니다. 브라우저 저장소 용량을 확인해 주세요.');
@@ -291,8 +359,8 @@ export default function PostEditorPage({ postId }) {
     router.push('/');
   }
 
-  function handleSaveDraftAndLeave() {
-    const saved = handleSaveDraft({ silent: true });
+  async function handleSaveDraftAndLeave() {
+    const saved = await handleSaveDraft({ silent: true });
     if (saved) {
       setIsLeaveModalOpen(false);
       router.push('/');
@@ -302,14 +370,16 @@ export default function PostEditorPage({ postId }) {
   function handleLoadDraft(draft) {
     if (!draft) return;
     const nextTitle = draft.title ?? '';
-    if (draft.title) setTitle(draft.title);
-    if (draft.description) setDescription(draft.description);
-    if (draft.categoryId) setCategoryId(draft.categoryId);
-    if (draft.content && richText.editor) {
-      richText.editor.commands.setContent(draft.content);
+    setActiveDraftId(draft.isServer ? draft.id : null);
+    setTitle(nextTitle);
+    setDescription(draft.description ?? '');
+    setCategoryId(draft.categoryId ?? null);
+    setIsPublic(draft.isPublic ?? true);
+    if (richText.editor) {
+      richText.editor.commands.setContent(draft.content ?? '');
     }
-    if (draft.tags && tagField.setManualTags) {
-      tagField.setManualTags(draft.tags);
+    if (tagField.setManualTags) {
+      tagField.setManualTags(Array.isArray(draft.tags) ? draft.tags : []);
     }
     const fallbackHtml = draft.content ?? '<p></p>';
     setSavedSnapshot({
@@ -319,10 +389,24 @@ export default function PostEditorPage({ postId }) {
     setIsDraftModalOpen(false);
   }
 
-  function handleDeleteDraft(draft) {
+  async function handleDeleteDraft(draft) {
     if (!draft?.id) return;
-    const nextDrafts = drafts.filter((d) => d.id !== draft.id);
-    setDrafts(nextDrafts);
+
+    if (draft.isServer && isLoggedIn) {
+      try {
+        await deletePostDraftMutation.mutateAsync(draft.id);
+        if (activeDraftId === draft.id) {
+          setActiveDraftId(null);
+        }
+        toast.success('임시 저장 글을 삭제했습니다.');
+      } catch (error) {
+        toast.error(error?.message || '임시 저장 글 삭제에 실패했습니다.');
+      }
+      return;
+    }
+
+    const nextDrafts = localDrafts.filter((d) => d.id !== draft.id);
+    setLocalDrafts(nextDrafts);
     saveStoredDrafts(nextDrafts);
   }
 
@@ -388,6 +472,10 @@ export default function PostEditorPage({ postId }) {
 
     createPost.mutate(payload, {
       onSuccess: (data) => {
+        if (activeDraftId != null && isLoggedIn) {
+          deletePostDraftMutation.mutate(activeDraftId);
+          setActiveDraftId(null);
+        }
         // 작성된 글 상세(/@{authorUserId}/{postId})로 이동.
         // 응답에 필요한 필드가 없으면(예상치 못한 응답) 라우팅을 건너뛴다(런타임 에러 방지).
         if (data?.authorUserId && data?.id) {
@@ -552,6 +640,8 @@ export default function PostEditorPage({ postId }) {
       />
       <PostEditorDraftModal
         drafts={drafts}
+        isLoading={isLoggedIn && isServerDraftsLoading}
+        syncNotice={isLoggedIn && !isServerDraftsError ? '계정에 동기화됨' : '브라우저 임시 저장'}
         isOpen={isDraftModalOpen}
         onClose={() => setIsDraftModalOpen(false)}
         onLoadDraft={handleLoadDraft}
@@ -585,6 +675,12 @@ export default function PostEditorPage({ postId }) {
         onClose={richText.closeTableModal}
         onInsert={richText.submitTableModal}
         onDeleteTable={richText.deleteCurrentTable}
+      />
+      <PostEditorWhiteboardModal
+        isOpen={richText.whiteboardModalState.isOpen}
+        isLoggedIn={isLoggedIn}
+        onClose={richText.closeWhiteboardModal}
+        onSelectBoard={richText.submitWhiteboardModal}
       />
     </>
   );

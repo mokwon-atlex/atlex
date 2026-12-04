@@ -103,6 +103,14 @@ export const SLASH_COMMANDS = [
     toolbarAction: '이미지',
   },
   {
+    id: 'whiteboard',
+    command: '/whiteboard',
+    label: '화이트보드',
+    description: '저장된 화이트보드 다이어그램을 본문에 삽입합니다',
+    aliases: ['whiteboard', 'diagram', 'mindmap', '화이트보드', '다이어그램', '마인드맵'],
+    toolbarAction: '화이트보드',
+  },
+  {
     id: 'file',
     command: '/file',
     label: '파일',
