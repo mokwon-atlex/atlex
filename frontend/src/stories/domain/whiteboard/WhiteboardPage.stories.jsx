@@ -41,3 +41,37 @@ export const Default = {
     await waitFor(() => expect(canvas.getByText('마인드맵 보드')).toBeVisible());
   },
 };
+
+export const NodeTextAndUndo = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(canvas.getByRole('button', { name: /새 보드/ }));
+    const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: '만들기' }));
+
+    await waitFor(() => expect(canvas.getByRole('button', { name: '사각형 추가' })).toBeVisible());
+    await userEvent.click(canvas.getByRole('button', { name: '사각형 추가' }));
+
+    const nodeText = await canvas.findByText('노드');
+    await userEvent.dblClick(nodeText);
+
+    const textarea = await canvas.findByDisplayValue('노드');
+    await userEvent.clear(textarea);
+    await userEvent.type(textarea, '아주 긴 텍스트를 입력해도 노드를 벗어나지 않고 자동 줄바꿈됩니다{Enter}');
+
+    await waitFor(() =>
+      expect(canvas.getByText('아주 긴 텍스트를 입력해도 노드를 벗어나지 않고 자동 줄바꿈됩니다')).toBeVisible(),
+    );
+
+    // 실행 취소(Undo) 시 이전 텍스트("노드")로 복구되어야 한다.
+    await userEvent.click(canvas.getByRole('button', { name: '실행 취소' }));
+    await waitFor(() => expect(canvas.getByText('노드')).toBeVisible());
+
+    // 다시 실행(Redo) 시 수정된 텍스트로 복구되어야 한다.
+    await userEvent.click(canvas.getByRole('button', { name: '다시 실행' }));
+    await waitFor(() =>
+      expect(canvas.getByText('아주 긴 텍스트를 입력해도 노드를 벗어나지 않고 자동 줄바꿈됩니다')).toBeVisible(),
+    );
+  },
+};

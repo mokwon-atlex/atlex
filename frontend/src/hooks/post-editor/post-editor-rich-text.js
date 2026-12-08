@@ -210,7 +210,8 @@ export default function usePostEditorRichText({ initialContent = '' } = {}) {
         }
         const toastId = toast.loading('화이트보드 최신 내용을 반영하는 중입니다...');
         try {
-          const isLoggedIn = Boolean(useAuthStore.getState().user?.userId);
+          const authState = useAuthStore.getState();
+          const isLoggedIn = Boolean(authState.isLoggedIn || authState.user?.userId);
           let board = null;
           if (isLoggedIn && !String(whiteboardId).startsWith('local-')) {
             board = await fetchWhiteboardById(whiteboardId);
