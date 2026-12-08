@@ -17,6 +17,12 @@ services:
       - --default-authentication-plugin=mysql_native_password
       - --performance-schema=OFF                                    # 저사양 서버 메모리 절약
       - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-128M}   # 1GB 서버는 .env에서 64M 권장
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
     expose:
       - "3306"
 
@@ -31,6 +37,8 @@ services:
       DB_USERNAME: ${DB_USERNAME:-atlex}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      FILE_UPLOAD_DIR: ${FILE_UPLOAD_DIR:-/app/uploads}
+      SPRINGDOC_ENABLED: ${SPRINGDOC_ENABLED:-false}
       GITHUB_TOKEN_ENCRYPTION_KEY: ${GITHUB_TOKEN_ENCRYPTION_KEY}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
@@ -45,18 +53,26 @@ services:
       OAUTH2_GOOGLE_CLIENT_SECRET: ${OAUTH2_GOOGLE_CLIENT_SECRET:-unconfigured}
       OAUTH2_KAKAO_CLIENT_ID: ${OAUTH2_KAKAO_CLIENT_ID:-unconfigured}
       OAUTH2_KAKAO_CLIENT_SECRET: ${OAUTH2_KAKAO_CLIENT_SECRET:-unconfigured}
-      REDIS_HOST: redis
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
     expose:
       - "8080"                                # 내부 네트워크에만 노출 (외부 X)
     volumes:
       - uploads_data:/app/uploads             # 컨테이너 재배포 시 업로드 파일 유지
     depends_on:
-      - mysql
-      - redis
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   redis:
     image: redis:alpine
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     expose:
       - "6379"
 
@@ -76,4 +92,3 @@ services:
 volumes:
   mysql_data:
   uploads_data:
-
