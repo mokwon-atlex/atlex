@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { WhiteboardCanvas } from '@/components/domain/whiteboard/feature/WhiteboardCanvas';
 import { WhiteboardCreateModal } from '@/components/domain/whiteboard/layout/WhiteboardCreateModal';
@@ -19,6 +19,7 @@ import {
   createNode,
   createTemplate,
   loadLocalWhiteboards,
+  measureNodeSize,
   safeParseArray,
   saveLocalWhiteboards,
 } from '@/lib/whiteboard/whiteboard-utils';
@@ -55,6 +56,7 @@ export function WhiteboardPage({ initialBoardId = null }) {
   const [history, setHistory] = useState([]);
   const [redoStack, setRedoStack] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
+  const gestureSnapshotRef = useRef(null);
 
   const [activeTool, setActiveTool] = useState('select');
   const [selectedNodeId, setSelectedNodeId] = useState(null);
@@ -139,28 +141,39 @@ export function WhiteboardPage({ initialBoardId = null }) {
   );
 
   const handleUndo = useCallback(() => {
-    setHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setRedoStack((redo) => [...redo, { nodes, edges }]);
-      setNodes(last.nodes);
-      setEdges(last.edges);
-      setIsDirty(true);
-      return prev.slice(0, -1);
-    });
-  }, [edges, nodes]);
+    if (history.length === 0) return;
+    const last = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, { nodes, edges }]);
+    setNodes(last.nodes);
+    setEdges(last.edges);
+    setIsDirty(true);
+  }, [edges, history, nodes]);
 
   const handleRedo = useCallback(() => {
-    setRedoStack((prev) => {
-      if (prev.length === 0) return prev;
-      const next = prev[prev.length - 1];
-      setHistory((hist) => [...hist, { nodes, edges }]);
-      setNodes(next.nodes);
-      setEdges(next.edges);
-      setIsDirty(true);
-      return prev.slice(0, -1);
-    });
-  }, [edges, nodes]);
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setHistory((prev) => [...prev, { nodes, edges }]);
+    setNodes(next.nodes);
+    setEdges(next.edges);
+    setIsDirty(true);
+  }, [edges, nodes, redoStack]);
+
+  const handleDuplicateSelected = useCallback(() => {
+    if (!selectedNodeId) return;
+    const target = nodes.find((n) => n.id === selectedNodeId);
+    if (!target) return;
+    const duplicated = {
+      ...target,
+      id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      x: target.x + 28,
+      y: target.y + 28,
+    };
+    pushSnapshot([...nodes, duplicated], edges);
+    setSelectedNodeId(duplicated.id);
+    setSelectedEdgeId(null);
+  }, [edges, nodes, pushSnapshot, selectedNodeId]);
 
   const handleDeleteSelected = useCallback(() => {
     if (selectedNodeId) {
@@ -194,6 +207,23 @@ export function WhiteboardPage({ initialBoardId = null }) {
       } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
         event.preventDefault();
         handleRedo();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        handleSave();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
+        if (selectedNodeId) {
+          event.preventDefault();
+          handleDuplicateSelected();
+        }
+      } else if (selectedNodeId && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+        const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+        pushSnapshot(
+          nodes.map((n) => (n.id === selectedNodeId ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
+          edges,
+        );
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         if (selectedNodeId || selectedEdgeId) {
           event.preventDefault();
@@ -206,7 +236,18 @@ export function WhiteboardPage({ initialBoardId = null }) {
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleDeleteSelected, handleRedo, handleUndo, selectedEdgeId, selectedNodeId, viewMode]);
+  });
+
+  // 저장되지 않은 변경사항이 있을 때 페이지 이탈 방지
+  useEffect(() => {
+    if (viewMode !== 'editor' || !isDirty) return undefined;
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty, viewMode]);
 
   function handleAddShape(type) {
     const offset = (nodes.length % 6) * 28;
@@ -222,7 +263,41 @@ export function WhiteboardPage({ initialBoardId = null }) {
   }
 
   function handleMoveNode(nodeId, x, y) {
+    if (!gestureSnapshotRef.current) {
+      gestureSnapshotRef.current = { nodes, edges };
+    }
     setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, x, y } : n)));
+  }
+
+  function handleResizeNode(nodeId, width, height) {
+    if (!gestureSnapshotRef.current) {
+      gestureSnapshotRef.current = { nodes, edges };
+    }
+    setNodes((prev) => prev.map((n) => (n.id === nodeId ? { ...n, width, height, customSize: true } : n)));
+  }
+
+  function handleCommitGesture() {
+    const snapshot = gestureSnapshotRef.current;
+    gestureSnapshotRef.current = null;
+    if (!snapshot) return;
+    setHistory((prev) => [...prev.slice(-29), snapshot]);
+    setRedoStack([]);
+    setIsDirty(true);
+  }
+
+  function handleCreateEdge(fromId, toId) {
+    if (!fromId || !toId || fromId === toId) return;
+    const exists = edges.some((e) => e.from === fromId && e.to === toId);
+    if (exists) return;
+    const nextEdge = {
+      id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      from: fromId,
+      to: toId,
+      label: '',
+    };
+    pushSnapshot(nodes, [...edges, nextEdge]);
+    setSelectedEdgeId(nextEdge.id);
+    setSelectedNodeId(null);
   }
 
   function handleConnectNode(nodeId) {
@@ -231,16 +306,7 @@ export function WhiteboardPage({ initialBoardId = null }) {
       return;
     }
     if (connectingFromId !== nodeId) {
-      const exists = edges.some((e) => e.from === connectingFromId && e.to === nodeId);
-      if (!exists) {
-        const nextEdge = {
-          id: `edge-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          from: connectingFromId,
-          to: nodeId,
-          label: '',
-        };
-        pushSnapshot(nodes, [...edges, nextEdge]);
-      }
+      handleCreateEdge(connectingFromId, nodeId);
     }
     setConnectingFromId(null);
   }
@@ -481,13 +547,22 @@ export function WhiteboardPage({ initialBoardId = null }) {
               onSelectNode={setSelectedNodeId}
               onSelectEdge={setSelectedEdgeId}
               onMoveNode={handleMoveNode}
-              onCommitMove={() => {
-                setHistory((prev) => [...prev.slice(-29), { nodes, edges }]);
-                setIsDirty(true);
-              }}
+              onCommitMove={handleCommitGesture}
+              onResizeNode={handleResizeNode}
+              onCommitResize={handleCommitGesture}
               onUpdateNodeText={(nodeId, text) =>
                 pushSnapshot(
-                  nodes.map((n) => (n.id === nodeId ? { ...n, text } : n)),
+                  nodes.map((n) => {
+                    if (n.id !== nodeId) return n;
+                    const nextSize = measureNodeSize({
+                      type: n.type,
+                      text,
+                      currentWidth: n.width,
+                      currentHeight: n.height,
+                      customSize: Boolean(n.customSize),
+                    });
+                    return { ...n, text, width: nextSize.width, height: nextSize.height };
+                  }),
                   edges,
                 )
               }
@@ -498,10 +573,11 @@ export function WhiteboardPage({ initialBoardId = null }) {
                 )
               }
               onConnectNode={handleConnectNode}
+              onCreateEdge={handleCreateEdge}
             />
 
             <div className="pointer-events-none absolute right-4 bottom-4 z-10 rounded-lg border border-border/70 bg-card/85 px-3 py-1.5 text-[11px] text-muted-foreground backdrop-blur">
-              더블클릭: 텍스트/라벨 편집 · Ctrl+휠: 확대/축소 · Delete: 삭제
+              포트 드래그: 연결 · 더블클릭: 텍스트/라벨 편집 · Ctrl+S: 저장 · Ctrl+D: 복제 · Ctrl+휠: 확대/축소
             </div>
           </div>
         </div>
