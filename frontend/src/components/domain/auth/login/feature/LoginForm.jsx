@@ -4,7 +4,7 @@ import { SocialLoginButtons } from '@/components/domain/auth/login/feature/Socia
 
 /**
  * 일반 사용자 로그인 화면의 폼 컴포넌트입니다.
- * GitHub, Google, Kakao OAuth2 소셜 로그인만 제공합니다.
+ * 현재 GitHub OAuth2 소셜 로그인을 기본으로 제공합니다.
  */
 function LoginForm() {
   return (
