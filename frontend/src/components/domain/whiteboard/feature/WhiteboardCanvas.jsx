@@ -58,13 +58,16 @@ export function WhiteboardCanvas({
     };
   }
 
-  // Space 키 팬 모드 토글
+  // Space 키 팬 모드 토글 및 선택 노드 Enter 키 인라인 편집 진입
   useEffect(() => {
     function handleKeyDown(event) {
       const tag = event.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (event.code === 'Space' && !event.repeat) {
         setSpacePressed(true);
+      } else if (event.key === 'Enter' && selectedNodeId && !editingNodeId) {
+        event.preventDefault();
+        setEditingNodeId(selectedNodeId);
       }
     }
     function handleKeyUp(event) {
@@ -78,7 +81,7 @@ export function WhiteboardCanvas({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, []);
+  }, [editingNodeId, selectedNodeId]);
 
   // 비수동(non-passive) 휠 리스너: 커서 기준 줌 및 일반 휠/트랙패드 팬 지원
   useEffect(() => {
@@ -118,14 +121,6 @@ export function WhiteboardCanvas({
     return () => el.removeEventListener('wheel', handleNativeWheel);
   }, [onPanChange, onZoomChange]);
 
-  function capturePointer(event) {
-    try {
-      containerRef.current?.setPointerCapture?.(event.pointerId);
-    } catch {
-      // 테스트 환경 등에서 pointerId 미지원 시 무시
-    }
-  }
-
   function handleCanvasPointerDown(event) {
     if (event.target !== event.currentTarget && event.target.dataset.wbBackdrop !== 'true') {
       return;
@@ -136,7 +131,6 @@ export function WhiteboardCanvas({
     onSelectEdge?.(null);
 
     if (activeTool === 'pan' || spacePressed || event.button === 1 || event.button === 0) {
-      capturePointer(event);
       setDragState({
         mode: 'pan',
         startX: event.clientX,
@@ -150,7 +144,6 @@ export function WhiteboardCanvas({
     event.stopPropagation();
 
     if (spacePressed || activeTool === 'pan') {
-      capturePointer(event);
       setDragState({
         mode: 'pan',
         startX: event.clientX,
@@ -168,8 +161,8 @@ export function WhiteboardCanvas({
     onSelectEdge?.(null);
     onSelectNode?.(node.id);
 
-    if (activeTool === 'select' && editingNodeId !== node.id) {
-      capturePointer(event);
+    // 더블클릭(event.detail >= 2) 시에는 드래그 상태를 시작하지 않아 인라인 텍스트 편집이 안정적으로 열린다.
+    if (activeTool === 'select' && editingNodeId !== node.id && event.detail < 2) {
       setDragState({
         mode: 'node',
         nodeId: node.id,
@@ -184,7 +177,6 @@ export function WhiteboardCanvas({
 
   function handleResizePointerDown(event, node) {
     event.stopPropagation();
-    capturePointer(event);
     setDragState({
       mode: 'resize',
       nodeId: node.id,
@@ -199,7 +191,6 @@ export function WhiteboardCanvas({
 
   function handlePortPointerDown(event, node, portSide) {
     event.stopPropagation();
-    capturePointer(event);
     onSelectNode?.(node.id);
     onSelectEdge?.(null);
     const portPoint = getPortWorldPoint(node, portSide);
@@ -232,6 +223,7 @@ export function WhiteboardCanvas({
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
         dragState.moved = true;
       }
+      if (!dragState.moved) return;
       onMoveNode?.(dragState.nodeId, Math.round(dragState.originX + dx), Math.round(dragState.originY + dy));
       return;
     }
@@ -279,15 +271,27 @@ export function WhiteboardCanvas({
       setPointerWorld(null);
     }
 
-    try {
-      if (containerRef.current?.hasPointerCapture?.(event.pointerId)) {
-        containerRef.current.releasePointerCapture(event.pointerId);
-      }
-    } catch {
-      // 무시
-    }
     setDragState(null);
   }
+
+  // 드래그 중 포인터가 캔버스 밖으로 나가도 pointerup을 놓치지 않도록 window 이벤트로 보조
+  useEffect(() => {
+    if (!dragState) return undefined;
+    function onWindowPointerMove(event) {
+      handlePointerMove(event);
+    }
+    function onWindowPointerUp(event) {
+      handlePointerUp(event);
+    }
+    window.addEventListener('pointermove', onWindowPointerMove);
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerUp);
+    };
+  });
 
   const connectingNode = connectingFromId ? nodeMap.get(connectingFromId) : null;
   const connectingStart =
