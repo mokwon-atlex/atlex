@@ -56,37 +56,23 @@ const PROVIDERS = [
 
 /**
  * OAuth2 소셜 로그인 버튼 목록입니다.
- * 현재 GitHub만 활성화되어 있으며 Google·Kakao는 키 등록 전까지 준비 중으로 비활성화합니다.
+ * 현재 활성화된 제공자(GitHub)만 노출하며, 추후 제공자 추가 시 `enabled: true`로 전환합니다.
  */
 function SocialLoginButtons() {
+  const enabledProviders = PROVIDERS.filter((provider) => provider.enabled);
+
   return (
     <div className="flex flex-col gap-2.5" aria-label="소셜 로그인">
-      {PROVIDERS.map((provider) =>
-        provider.enabled ? (
-          <a
-            key={provider.id}
-            href={getOAuth2AuthorizationUrl(provider.id)}
-            className={`flex h-10 w-full items-center justify-center gap-2.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${provider.className}`}
-          >
-            {provider.icon}
-            <span>{provider.label}</span>
-          </a>
-        ) : (
-          <button
-            key={provider.id}
-            type="button"
-            disabled
-            aria-disabled="true"
-            className={`flex h-10 w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-lg text-sm font-semibold opacity-65 ${provider.className}`}
-          >
-            {provider.icon}
-            <span>{provider.label}</span>
-            <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              준비 중
-            </span>
-          </button>
-        ),
-      )}
+      {enabledProviders.map((provider) => (
+        <a
+          key={provider.id}
+          href={getOAuth2AuthorizationUrl(provider.id)}
+          className={`flex h-10 w-full items-center justify-center gap-2.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${provider.className}`}
+        >
+          {provider.icon}
+          <span>{provider.label}</span>
+        </a>
+      ))}
     </div>
   );
 }

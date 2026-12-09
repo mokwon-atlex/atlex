@@ -18,6 +18,11 @@ export async function generateMetadata({ params }) {
     return {
       title,
       description,
+      alternates: {
+        types: {
+          'application/rss+xml': `/@${encodeURIComponent(identifier)}/rss.xml`,
+        },
+      },
       openGraph: {
         type: 'profile',
         title: `${title} | Atlex`,

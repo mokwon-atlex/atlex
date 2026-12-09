@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/common/ui/card';
 import { Button } from '@/components/common/ui/button';
 import { FieldError } from '@/components/common/ui/field';
@@ -12,7 +14,6 @@ import {
 import { useProfileSettingForm } from '@/hooks/option/useProfileSettingForm';
 import { useAuthStore } from '@/store/authStore';
 import { upgradeUserMembership } from '@/lib/api/users';
-import { useState } from 'react';
 
 function ProfileSettingForm() {
   const {
@@ -46,9 +47,9 @@ function ProfileSettingForm() {
       setIsUpgrading(true);
       const res = await upgradeUserMembership(user.userId);
       updateUser(res); // apiClient already unwraps response, so res is the UserResponse
-      alert('프리미엄 등급으로 업그레이드되었습니다!');
+      toast.success('프리미엄 등급으로 업그레이드되었습니다.');
     } catch (err) {
-      alert('업그레이드 중 오류가 발생했습니다.');
+      toast.error(err?.message ?? '업그레이드 중 오류가 발생했습니다.');
     } finally {
       setIsUpgrading(false);
     }

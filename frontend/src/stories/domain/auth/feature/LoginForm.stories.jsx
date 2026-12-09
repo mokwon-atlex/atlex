@@ -24,7 +24,7 @@ export const Default = {
       'href',
       '/oauth2/authorization/github',
     );
-    await expect(canvas.getByRole('button', { name: /Google로 계속하기/i })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: /Kakao로 계속하기/i })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: /Google로 계속하기/i })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: /Kakao로 계속하기/i })).not.toBeInTheDocument();
   },
 };

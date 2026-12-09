@@ -2,10 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { CheckCircle2, ExternalLink, Github, LoaderCircle, RefreshCw, Trash2, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/common/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/common/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/common/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/common/ui/field';
 import { Input } from '@/components/common/ui/input';
 import { Switch } from '@/components/common/ui/switch';
@@ -48,6 +57,7 @@ export default function BlogOptionGitHubSync() {
   const [errorMessage, setErrorMessage] = useState('');
   const [noticeMessage, setNoticeMessage] = useState('');
   const [showLogs, setShowLogs] = useState(false);
+  const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
 
   // 초기 설정 및 OAuth 콜백 처리
   useEffect(() => {
@@ -171,12 +181,8 @@ export default function BlogOptionGitHubSync() {
     }
   }
 
-  // 연동 해제
-  async function handleDisconnect() {
-    if (!window.confirm('정말 GitHub 연동을 해제하시겠습니까? 저장된 토큰이 파기됩니다.')) {
-      return;
-    }
-
+  // 연동 해제 확정
+  async function handleConfirmDisconnect() {
     setIsDisconnecting(true);
     setErrorMessage('');
     setNoticeMessage('');
@@ -187,9 +193,13 @@ export default function BlogOptionGitHubSync() {
       setConfig(nextConfig);
       setRepositories([]);
       setLogs([]);
+      setIsDisconnectDialogOpen(false);
       setNoticeMessage('GitHub 연동이 안전하게 해제되었습니다.');
+      toast.success('GitHub 연동이 해제되었습니다.');
     } catch (error) {
-      setErrorMessage(error?.message ?? '연동 해제 중 오류가 발생했습니다.');
+      const message = error?.message ?? '연동 해제 중 오류가 발생했습니다.';
+      setErrorMessage(message);
+      toast.error(message);
     } finally {
       setIsDisconnecting(false);
     }
@@ -333,7 +343,7 @@ export default function BlogOptionGitHubSync() {
                 size="sm"
                 className="gap-1.5 rounded-full text-destructive hover:bg-destructive/10"
                 disabled={isDisconnecting || isSaving}
-                onClick={handleDisconnect}
+                onClick={() => setIsDisconnectDialogOpen(true)}
               >
                 {isDisconnecting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                 연동 해제
@@ -543,6 +553,40 @@ export default function BlogOptionGitHubSync() {
           </Button>
         </CardFooter>
       ) : null}
+
+      <Dialog
+        open={isDisconnectDialogOpen}
+        onOpenChange={(next) => (!isDisconnecting ? setIsDisconnectDialogOpen(next) : undefined)}
+      >
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>GitHub 연동을 해제할까요?</DialogTitle>
+            <DialogDescription>
+              연동을 해제하면 저장된 액세스 토큰이 파기되며, 이후 게시글 발행 시 자동 백업이 중단됩니다.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDisconnecting}
+              onClick={() => setIsDisconnectDialogOpen(false)}
+            >
+              취소
+            </Button>
+            <Button type="button" variant="destructive" disabled={isDisconnecting} onClick={handleConfirmDisconnect}>
+              {isDisconnecting ? (
+                <>
+                  <LoaderCircle className="size-4 animate-spin" />
+                  해제 중
+                </>
+              ) : (
+                '연동 해제'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
