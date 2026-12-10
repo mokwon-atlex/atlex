@@ -323,6 +323,7 @@ export default function SearchDialog({ onSearch }) {
                       const currentIndex = indexByKey.get(`post-${post.id}`) ?? -1;
                       const isSelected = currentIndex === clampedActiveIndex;
                       const href = postDetailHref(post.authorUserId, post.id);
+                      const visibleTags = Array.isArray(post.tags) ? post.tags.slice(0, 3) : [];
 
                       return (
                         <button
@@ -353,12 +354,9 @@ export default function SearchDialog({ onSearch }) {
                             ) : null}
                             <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                               <span>{post.authorName || post.authorUserId}</span>
-                              {Array.isArray(post.tags) && post.tags.length > 0 ? (
+                              {visibleTags.length > 0 ? (
                                 <span className="truncate text-primary/80">
-                                  {post.tags
-                                    .slice(0, 3)
-                                    .map((tag) => `#${tag}`)
-                                    .join(' ')}
+                                  {visibleTags.map((tag) => `#${tag}`).join(' ')}
                                 </span>
                               ) : null}
                             </div>

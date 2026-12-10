@@ -15,6 +15,8 @@ import styles from './BlogDetailArticle.module.css';
  * @returns {React.ReactElement} 이미지 블록
  */
 function ArticleImage({ src, caption, onOpenLightbox }) {
+  const zoomClass = src ? 'cursor-zoom-in transition-opacity hover:opacity-95' : '';
+
   return (
     <figure className="space-y-4">
       <div className="overflow-hidden rounded-[1.8rem] border border-border bg-card">
@@ -23,7 +25,7 @@ function ArticleImage({ src, caption, onOpenLightbox }) {
           src={src}
           alt={caption || ''}
           onClick={src ? () => onOpenLightbox?.({ src, alt: caption || '' }) : undefined}
-          className={`h-[280px] w-full object-cover sm:h-[360px] ${src ? 'cursor-zoom-in transition-opacity hover:opacity-95' : ''}`}
+          className={`h-[280px] w-full object-cover sm:h-[360px] ${zoomClass}`}
         />
       </div>
       {caption ? <figcaption className="text-[0.86rem] leading-7 text-muted-foreground">{caption}</figcaption> : null}
@@ -233,12 +235,7 @@ export default function BlogDetailArticle({ contentBlocks }) {
           // 이미지 블록은 읽기 리듬을 끊어 주면서도 렌더링 분기는 단순하게 유지합니다.
           if (block.type === 'image') {
             return (
-              <ArticleImage
-                key={block.id}
-                src={block.src}
-                caption={block.caption}
-                onOpenLightbox={setLightboxImage}
-              />
+              <ArticleImage key={block.id} src={block.src} caption={block.caption} onOpenLightbox={setLightboxImage} />
             );
           }
 
