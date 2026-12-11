@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import toast from 'react-hot-toast';
 import { Bookmark, Check, Copy, Download, Heart, LoaderCircle, MessageSquare, Share2 } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/common/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/common/ui/dialog';
@@ -148,7 +149,7 @@ export default function BlogDetailActionRail({
     try {
       await downloadPostMarkdown(postId);
     } catch (err) {
-      alert(err?.message ?? '마크다운 다운로드에 실패했습니다.');
+      toast.error(err?.message ?? '마크다운 다운로드에 실패했습니다.');
     } finally {
       setIsDownloading(false);
     }
