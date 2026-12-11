@@ -2,23 +2,31 @@
 
 import katex from 'katex';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { textfieldVariants } from '@/components/common/ui/textfield';
+import BlogDetailImageLightbox from '@/components/domain/blog-detail/ui/BlogDetailImageLightbox';
 import { renderMermaidSvg } from '@/lib/post-editor/mermaid-render';
 import { getCodeLanguageLabel, highlightCodeToHtml } from '@/lib/post-editor/rich-text-code';
 import styles from './BlogDetailArticle.module.css';
 
 /**
  * 게시글 본문의 이미지와 선택적 설명을 렌더링한다.
- * @param {{ src: string, caption?: string }} props 이미지 정보
+ * @param {{ src: string, caption?: string, onOpenLightbox?: (image: { src: string, alt: string }) => void }} props 이미지 정보
  * @returns {React.ReactElement} 이미지 블록
  */
-function ArticleImage({ src, caption }) {
+function ArticleImage({ src, caption, onOpenLightbox }) {
+  const zoomClass = src ? 'cursor-zoom-in transition-opacity hover:opacity-95' : '';
+
   return (
     <figure className="space-y-4">
       <div className="overflow-hidden rounded-[1.8rem] border border-border bg-card">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={caption || ''} className="h-[280px] w-full object-cover sm:h-[360px]" />
+        <img
+          src={src}
+          alt={caption || ''}
+          onClick={src ? () => onOpenLightbox?.({ src, alt: caption || '' }) : undefined}
+          className={`h-[280px] w-full object-cover sm:h-[360px] ${zoomClass}`}
+        />
       </div>
       {caption ? <figcaption className="text-[0.86rem] leading-7 text-muted-foreground">{caption}</figcaption> : null}
     </figure>
@@ -170,67 +178,91 @@ function RichTextArticle({ html, onLinkClick }) {
  */
 export default function BlogDetailArticle({ contentBlocks }) {
   const router = useRouter();
+  const [lightboxImage, setLightboxImage] = useState(null);
 
-  const handleLinkClick = (e) => {
+  const handleArticleClick = (e) => {
     const anchor = e.target.closest('a');
-    if (!anchor) return;
-    const href = anchor.getAttribute('href');
-    if (!href) return;
+    if (anchor) {
+      const href = anchor.getAttribute('href');
+      if (!href) return;
 
-    // target="_blank" 또는 새 탭 열기(Ctrl, Cmd, Shift, Alt, 휠 클릭)는 기본 동작 유지
-    if (
-      anchor.target === '_blank' ||
-      e.defaultPrevented ||
-      e.button !== 0 ||
-      e.metaKey ||
-      e.ctrlKey ||
-      e.altKey ||
-      e.shiftKey
-    ) {
-      return;
-    }
+      // target="_blank" 또는 새 탭 열기(Ctrl, Cmd, Shift, Alt, 휠 클릭)는 기본 동작 유지
+      if (
+        anchor.target === '_blank' ||
+        e.defaultPrevented ||
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.shiftKey
+      ) {
+        return;
+      }
 
-    // 내부 라우팅 대상: /@username/postId 또는 /u/username/postId 등
-    if (href.startsWith('/') && !href.startsWith('//')) {
-      e.preventDefault();
-      if (router?.push) {
-        router.push(href);
+      // 내부 라우팅 대상: /@username/postId 또는 /u/username/postId 등
+      if (href.startsWith('/') && !href.startsWith('//')) {
+        e.preventDefault();
+        if (router?.push) {
+          router.push(href);
+        }
+        return;
+      }
+
+      // 외부 링크는 target="_blank" 속성이 누락된 기존 글에서도 새 탭으로 열리도록 처리
+      if (/^https?:\/\//i.test(href)) {
+        e.preventDefault();
+        window.open(href, '_blank', 'noopener,noreferrer');
       }
       return;
     }
 
-    // 외부 링크는 target="_blank" 속성이 누락된 기존 글에서도 새 탭으로 열리도록 처리
-    if (/^https?:\/\//i.test(href)) {
-      e.preventDefault();
-      window.open(href, '_blank', 'noopener,noreferrer');
+    const clickedImage = e.target.closest('img');
+    if (clickedImage) {
+      const src = clickedImage.getAttribute('src');
+      if (src) {
+        setLightboxImage({
+          src,
+          alt: clickedImage.getAttribute('alt') || '',
+        });
+      }
     }
   };
 
   return (
-    <article className="space-y-8">
-      {contentBlocks.map((block) => {
-        // 이미지 블록은 읽기 리듬을 끊어 주면서도 렌더링 분기는 단순하게 유지합니다.
-        if (block.type === 'image') {
-          return <ArticleImage key={block.id} src={block.src} caption={block.caption} />;
-        }
+    <>
+      <article className="space-y-8">
+        {contentBlocks.map((block) => {
+          // 이미지 블록은 읽기 리듬을 끊어 주면서도 렌더링 분기는 단순하게 유지합니다.
+          if (block.type === 'image') {
+            return (
+              <ArticleImage key={block.id} src={block.src} caption={block.caption} onOpenLightbox={setLightboxImage} />
+            );
+          }
 
-        if (block.type === 'rich-text') {
-          return <RichTextArticle key={block.id} html={block.html} onLinkClick={handleLinkClick} />;
-        }
+          if (block.type === 'rich-text') {
+            return <RichTextArticle key={block.id} html={block.html} onLinkClick={handleArticleClick} />;
+          }
 
-        // 그 외 블록은 현재 기본 문단 스타일로 처리합니다.
-        return (
-          <p
-            key={block.id}
-            className={textfieldVariants({
-              whitespace: 'keep',
-              className: 'text-[1rem] leading-9 text-foreground/84 sm:text-[1.05rem]',
-            })}
-          >
-            {block.text}
-          </p>
-        );
-      })}
-    </article>
+          // 그 외 블록은 현재 기본 문단 스타일로 처리합니다.
+          return (
+            <p
+              key={block.id}
+              className={textfieldVariants({
+                whitespace: 'keep',
+                className: 'text-[1rem] leading-9 text-foreground/84 sm:text-[1.05rem]',
+              })}
+            >
+              {block.text}
+            </p>
+          );
+        })}
+      </article>
+
+      <BlogDetailImageLightbox
+        key={lightboxImage?.src ?? 'closed'}
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
+    </>
   );
 }
