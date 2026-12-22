@@ -149,14 +149,10 @@ export function BlogStatsDashboard() {
   );
   const maxChartValue = Math.max(...chartValues, 1);
   const refreshIconClass = statsQuery.isFetching ? 'size-3.5 animate-spin' : 'size-3.5';
-  const postsTabClass =
-    chartMetric === 'posts'
-      ? 'bg-background text-foreground shadow-2xs'
-      : 'text-muted-foreground hover:text-foreground';
-  const hitsTabClass =
-    chartMetric === 'hits'
-      ? 'bg-background text-foreground shadow-2xs'
-      : 'text-muted-foreground hover:text-foreground';
+  const activeTabClass = 'bg-background text-foreground shadow-2xs';
+  const inactiveTabClass = 'text-muted-foreground hover:text-foreground';
+  const postsTabClass = chartMetric === 'posts' ? activeTabClass : inactiveTabClass;
+  const hitsTabClass = chartMetric === 'hits' ? activeTabClass : inactiveTabClass;
 
   return (
     <div className="space-y-4">
