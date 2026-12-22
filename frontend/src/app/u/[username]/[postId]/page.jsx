@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import BlogDetailContent from '@/components/domain/blog-detail/feature/BlogDetailContent';
 import BlogDetailSidebar from '@/components/domain/blog-detail/feature/BlogDetailSidebar';
+import BlogDetailReadingProgress from '@/components/domain/blog-detail/ui/BlogDetailReadingProgress';
 import BlogDetailToc from '@/components/domain/blog-detail/ui/BlogDetailToc';
 import Header from '@/components/common/layout/Header';
 import { fetchPostById } from '@/lib/api/posts';
@@ -72,6 +73,7 @@ export default async function BlogDetailPage({ params }) {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
+      <BlogDetailReadingProgress />
       <Header blogUserId={authorUserId} />
       <div className="mx-auto w-full max-w-content-wide px-5 pb-12 pt-7 sm:px-8 lg:px-10">
         <div className="mx-auto grid w-full max-w-[1328px] gap-10 xl:grid-cols-[214px_minmax(0,1fr)_214px] xl:items-start">

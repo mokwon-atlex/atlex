@@ -2,6 +2,7 @@ import BlogDetailArticle from '@/components/domain/blog-detail/ui/BlogDetailArti
 import BlogDetailAuthorCard from '@/components/domain/blog-detail/ui/BlogDetailAuthorCard';
 import { BlogDetailComments } from '@/components/domain/blog-detail/ui/BlogDetailComments';
 import BlogDetailHero from '@/components/domain/blog-detail/ui/BlogDetailHero';
+import BlogDetailPostNavigation from '@/components/domain/blog-detail/ui/BlogDetailPostNavigation';
 import BlogDetailRelatedPosts from '@/components/domain/blog-detail/ui/BlogDetailRelatedPosts';
 
 /**
@@ -33,7 +34,9 @@ export default function BlogDetailContent({
   excerpt,
   hits,
   id,
+  nextPost,
   postId,
+  prevPost,
   publishedAt,
   readTime,
   relatedGraph,
@@ -61,6 +64,8 @@ export default function BlogDetailContent({
       <BlogDetailArticle contentBlocks={contentBlocks ?? []} />
 
       {authorCard ? <BlogDetailAuthorCard authorCard={authorCard} /> : null}
+
+      <BlogDetailPostNavigation authorUserId={authorUserId} prevPost={prevPost} nextPost={nextPost} />
 
       <BlogDetailRelatedPosts currentPostId={currentPostId} graph={relatedGraph} />
 
