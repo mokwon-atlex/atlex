@@ -167,16 +167,21 @@ export default function SearchDialog({ onSearch }) {
       return allTags.slice(0, 6);
     }
     const normalized = trimmedInput.replace(/^#/, '');
-    return allTags.filter((tag) => String(tag?.name ?? '').toLowerCase().includes(normalized)).slice(0, 6);
+    const filtered = allTags.filter((tag) => {
+      const name = String(tag?.name ?? '').toLowerCase();
+      return name.includes(normalized);
+    });
+    return filtered.slice(0, 6);
   }, [tagsQuery.data, trimmedInput]);
 
   const matchingNavItems = useMemo(() => {
     if (!trimmedInput) {
       return quickNavItems;
     }
-    return quickNavItems.filter((item) =>
-      `${item.label} ${item.description} ${item.keywords}`.toLowerCase().includes(trimmedInput),
-    );
+    return quickNavItems.filter((item) => {
+      const target = `${item.label} ${item.description} ${item.keywords}`.toLowerCase();
+      return target.includes(trimmedInput);
+    });
   }, [quickNavItems, trimmedInput]);
 
   const selectableItems = useMemo(() => {
