@@ -1,6 +1,7 @@
 package com.example.atlex.domain.post.repository;
 
 import com.example.atlex.domain.post.entity.Post;
+import com.example.atlex.domain.post.repository.projection.PostStatsRowProjection;
 import com.example.atlex.domain.category.repository.projection.CategoryPostCountProjection;
 import com.example.atlex.domain.category.repository.projection.CategoryThumbnailProjection;
 import org.springframework.data.domain.Page;
@@ -130,4 +131,25 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
     @Query("SELECT p.hits FROM Post p WHERE p.id = :postId")
     Integer findHitsByPostId(@Param("postId")
     Long postId);
+
+    // 작성자 블로그 통계 대시보드용 경량 조회 (본문 MEDIUMTEXT 제외)
+    @Query("""
+        SELECT p.id AS id,
+               p.title AS title,
+               u.userId AS authorUserId,
+               c.id AS categoryId,
+               c.name AS categoryName,
+               p.hits AS hits,
+               p.likes AS likes,
+               p.isPublic AS isPublic,
+               p.createdAt AS createdAt
+        FROM Post p
+        JOIN p.user u
+        LEFT JOIN p.category c
+        WHERE u.id = :userId
+          AND p.isDeleted = false
+        ORDER BY p.createdAt DESC, p.id DESC
+        """)
+    List<PostStatsRowProjection> findStatsRowsByUserId(@Param("userId")
+    Long userId);
 }

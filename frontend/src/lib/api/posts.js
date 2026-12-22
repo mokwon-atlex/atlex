@@ -121,6 +121,11 @@ export function fetchPostMarkdown(postId) {
   return apiClient.get(`/posts/${postId}/export/markdown`);
 }
 
+// GET /posts/me/stats — 로그인 사용자의 블로그 통계 대시보드 지표 조회.
+export function fetchMyBlogStats() {
+  return apiClient.get('/posts/me/stats');
+}
+
 // 브라우저에서 게시글을 .md 파일로 즉시 다운로드 실행
 export async function downloadPostMarkdown(postId, fallbackFilename = 'post.md') {
   const data = await fetchPostMarkdown(postId);
