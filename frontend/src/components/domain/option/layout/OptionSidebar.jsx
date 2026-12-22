@@ -30,6 +30,11 @@ const MENU_GROUPS = [
         description: '소개글, 카테고리, 블로그 스킨을 설정합니다.',
       },
       {
+        id: 'stats',
+        title: '블로그 통계',
+        description: '조회수, 인기 글, 월별 발행 추이를 확인합니다.',
+      },
+      {
         id: 'github',
         title: 'GitHub 백업',
         description: '저장소 연동 및 자동 백업을 관리합니다.',
