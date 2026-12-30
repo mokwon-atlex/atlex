@@ -107,9 +107,15 @@
 
 .richText img {
   border-radius: 1rem;
+  cursor: zoom-in;
   display: block;
   margin-inline: auto;
   max-width: 100%;
+  transition: opacity 0.15s ease;
+}
+
+.richText img:hover {
+  opacity: 0.94;
 }
 
 .richText img[data-alignment='left'] {
