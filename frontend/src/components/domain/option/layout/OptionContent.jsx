@@ -1,5 +1,6 @@
 import { BlogManageSettings } from '@/components/domain/blog-option/feature/BlogManageSettings';
 import BlogOptionGitHubSync from '@/components/domain/blog-option/feature/BlogOptionGitHubSync';
+import { BlogStatsDashboard } from '@/components/domain/blog-option/feature/BlogStatsDashboard';
 import { DeleteAccountForm } from '@/components/domain/option/feature/DeleteAccountForm';
 import { NotificationSettingForm } from '@/components/domain/option/feature/NotificationSettingForm';
 import { PasswordSettingForm } from '@/components/domain/option/feature/PasswordSettingForm';
@@ -13,6 +14,7 @@ function OptionContent({ activeMenu, hasPassword = true }) {
       {activeMenu === 'password' && <PasswordSettingForm hasPassword={hasPassword} />}
       {activeMenu === 'notification' && <NotificationSettingForm />}
       {activeMenu === 'blog' && <BlogManageSettings />}
+      {activeMenu === 'stats' && <BlogStatsDashboard />}
       {activeMenu === 'github' && <BlogOptionGitHubSync />}
       {activeMenu === 'policy' && <PolicySettingForm />}
       {activeMenu === 'delete' && <DeleteAccountForm />}
